@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import type { Context } from 'hono'
 import type { AppEnv, Env } from '../types'
+import { activePlan } from '../lib/subscription'
 import {
   clearSessionCookie,
   createSession,
@@ -295,8 +296,10 @@ app.post('/password', requireUser, async (c) => {
 app.get('/me', async (c) => {
   const user = await getSessionUser(c.env.DB, c.req.raw)
   if (!user) return c.json({ error: '未登录' }, 401)
-  return c.json({ user })
+  // 订阅档位只在这里查一次下发给前端(付费功能标识据此显示);getSessionUser 刻意不查,见 src/lib/subscription.ts
+  return c.json({ user: { ...user, plan: await activePlan(c.env.DB, user.id) } })
 })
+
 
 // ───────────────────────── Google 登录(OAuth 2.0 + OIDC)─────────────────────────
 // 首次登录时:先按 Google sub 找账号 → 找不到再按邮箱找(存在则回填 sub,账号合并)

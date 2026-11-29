@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { activePlan } from '../lib/subscription'
 import type { AppEnv } from '../types'
 import { requireUser } from '../lib/auth'
 import { JOB_COST } from '../lib/credits'
@@ -103,6 +104,14 @@ app.post('/checkout', async (c) => {
 
   const item = kind === 'pack' ? findPack(id) : kind === 'plan' ? findPlan(id) : undefined
   if (!item) return c.json({ error: '参数不合法' }, 400)
+
+  // 用户类型只有三种:免费 / Plus / Pro(由活跃订阅决定,见 src/lib/subscription.ts)。为了让类型不混:
+  //   - 一次性充值包只卖给免费用户:订阅用户每月自动到账 credits,再买包会让「付费身份」和「按量消耗」混在一起;
+  //   - 已订阅的用户不能再订阅(重复扣款);换档 / 取消走 Creem 的客户门户,不在这里做。
+  // 服务端是真正的门;前端只是据此隐藏入口。
+  const current = await activePlan(c.env.DB, c.get('user').id)
+  if (kind === 'pack' && current) return c.json({ code: 'billing.packNeedsFree' }, 402)
+  if (kind === 'plan' && current) return c.json({ code: 'billing.alreadySubscribed' }, 409)
 
   if (!c.env.CREEM_API_KEY) return c.json({ error: '计费未配置' }, 503)
   const productId = creemProductId(c.env, id)

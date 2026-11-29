@@ -1747,7 +1747,32 @@ as a custom hostname while `"*/*"` pointed at staging for about a minute: `https
 published project with `CN=demo.1forgen.site` (Cloudflare TLS CA) and `__FORGE_API_BASE__="/api"`. Everything
 created for that test (custom hostnames, DNS records, rows, temporary session) was removed afterwards.
 
-Not yet done: a per-plan limit on the number of domains per project (Cloudflare quota is 50,000; the feature is
-intended as a paid add-on, so `POST /domains` currently has no quota check). Production release of this feature
-needs `npm run db:migrate:domains:remote`, `wrangler secret put CF_SAAS_TOKEN` (production, no `--env`), and the
+**Paid feature.** Custom domains are gated on an active subscription (Plus / Pro); see §26.7 for the user-type model.
+There is no per-project domain count limit (Cloudflare quota is 50,000). Production release of this feature needs
+`npm run db:migrate:domains:remote`, `wrangler secret put CF_SAAS_TOKEN` (production, no `--env`), and the
 `"*/*"` route going live with the production deploy.
+
+### 26.7 User types: Free / Plus / Pro (2026-11-29)
+
+There are exactly three user types and they are decided by **one** source: an active row in `subscriptions`
+(`status IN ('active','trialing')`, `catalog_id` = `plan_plus` / `plan_pro`). `src/lib/subscription.ts` →
+`activePlan(db, userId)` returns `'plan_plus' | 'plan_pro' | null`; when both exist Pro wins. `PlanId` is
+literally the `catalog_id` — do not introduce a second naming scheme (a `plus`/`pro` vs `plan_plus`/`plan_pro`
+mismatch once made every user look like Free; the type system will not catch it, so the test below exists).
+
+- **One-time credit packs do not make a user "paid".** Packs are consumables; a subscription is an identity.
+  Allowing a pack purchase to unlock features would let the cheapest pack bypass a monthly plan. Consequently
+  `POST /api/billing/checkout` enforces mutual exclusion: `kind: 'pack'` with an active subscription →
+  `402 billing.packNeedsFree`; `kind: 'plan'` with an active subscription → `409 billing.alreadySubscribed`
+  (plan changes and cancellation go through the Creem customer portal, not yet wired). The Billing page mirrors
+  this: subscribers see their plan, no packs, and disabled subscribe buttons. The server is the real gate.
+- **Where `plan` is exposed.** `GET /api/auth/me` adds `user.plan` (the web `User` type carries it through the
+  auth context). `getSessionUser` deliberately does **not** query subscriptions — it runs on every request —
+  so endpoints that need to enforce a gate call `activePlan` themselves.
+- **Custom domains gate**: `POST /api/projects/:id/domains` → `402 domain.planRequired` without a plan;
+  `GET …/domains` returns `planRequired` so the panel can show the "Paid" badge and the upgrade notice.
+  Domains attached while subscribed keep serving after the subscription lapses (until the user removes them) so
+  a live site never suddenly 404s; the panel tells the user so. Adding new ones requires an active plan again.
+
+Verified on staging: Free → `plan: null`, domain `402`, pack checkout allowed; Plus → `plan_plus`, domain `201`,
+pack `402`; Pro (both rows) → `plan_pro`, pack `402`, re-subscribe `409`; canceled row → Free again.

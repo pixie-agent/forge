@@ -9,7 +9,7 @@ import { ACTIVE_STATUS_SQL } from '../lib/jobHelpers'
 import { logEvent } from '../lib/events'
 import { createZip } from '../lib/zip'
 import { newUniqueSlug, publicSiteUrl, validateSlug } from '../lib/slug'
-import { deleteCustomHostname, SaasError } from '../lib/saas'
+import { CF_ERR, deleteCustomHostname, SaasError } from '../lib/saas'
 
 const app = new Hono<AppEnv>()
 app.use('*', requireUser)
@@ -210,7 +210,7 @@ app.delete('/:id', async (c) => {
       try {
         await deleteCustomHostname(c.env.CF_SAAS_TOKEN, c.env.CF_SAAS_ZONE_ID, d.cf_id)
       } catch (err) {
-        if (!(err instanceof SaasError && (err.cfCode === 1100 || err.cfCode === 7003))) console.error(`[projects] 解绑域名 ${d.hostname} 失败:`, err)
+        if (!(err instanceof SaasError && err.cfCode === CF_ERR.NOT_FOUND)) console.error(`[projects] 解绑域名 ${d.hostname} 失败:`, err)
       }
     }
   }

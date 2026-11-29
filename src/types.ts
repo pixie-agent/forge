@@ -67,6 +67,9 @@ export interface SessionUser {
   credits: number
   /** 是否已设置邮箱密码;纯 Google 账号为 false(可借此在账号页判断「设置」还是「修改」) */
   has_password: boolean
+  /** 当前订阅档位(plus / pro),无活跃订阅为 null。只由 /api/auth/me 填充 —— getSessionUser 每个请求都跑,
+   *  不在里面查订阅;需要校验付费功能的接口自己调 src/lib/subscription.ts 的 activePlan */
+  plan?: import('./lib/subscription').PlanId | null
 }
 
 export type AppEnv = {

@@ -6,7 +6,7 @@
  */
 
 import type { Env } from '../types'
-import { getCustomHostname, SaasError, type SaaSRow } from './saas'
+import { CF_ERR, getCustomHostname, SaasError, type SaaSRow } from './saas'
 
 /** Host 头规范化:小写、去端口、去末尾点 */
 export function hostFromHeader(host: string): string {
@@ -38,9 +38,8 @@ export async function projectByDomain(
   return { kind: 'ok', projectId: row.project_id, name: row.name ?? '', publishedVersion: row.published_version }
 }
 
-/** Cloudflare 侧「这个 custom hostname 不存在」的错误码(1100 = hostname not found,7003 = 已删除) */
 function isGone(err: unknown): boolean {
-  return err instanceof SaasError && (err.cfCode === 1100 || err.cfCode === 7003)
+  return err instanceof SaasError && err.cfCode === CF_ERR.NOT_FOUND
 }
 
 /**

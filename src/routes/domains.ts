@@ -14,7 +14,8 @@ import type { AppEnv } from '../types'
 import { requireUser } from '../lib/auth'
 import { logEvent } from '../lib/events'
 import { refreshDomain } from '../lib/domains'
-import { createCustomHostname, deleteCustomHostname, normalizeHostname, SaasError, toView, validateHostname, type SaaSRow } from '../lib/saas'
+import { activePlan } from '../lib/subscription'
+import { CF_ERR, createCustomHostname, deleteCustomHostname, isHostnameRejected, normalizeHostname, SaasError, toView, validateHostname, type SaaSRow } from '../lib/saas'
 
 const app = new Hono<AppEnv>()
 app.use('*', requireUser)
@@ -46,7 +47,7 @@ app.get('/:id/domains', async (c) => {
       return toView(settled || !saasReady(c) ? row : await refreshDomain(c.env, row), cnameTarget)
     }),
   )
-  return c.json({ domains: views, configured: saasReady(c), cnameTarget })
+  return c.json({ domains: views, configured: saasReady(c), cnameTarget, planRequired: (await activePlan(c.env.DB, c.get('user').id)) === null })
 })
 
 app.post('/:id/domains', async (c) => {
@@ -57,6 +58,9 @@ app.post('/:id/domains', async (c) => {
   const hostname = normalizeHostname(String(body.hostname ?? ''))
   const invalid = validateHostname(hostname)
   if (invalid) return c.json({ code: `domain.${invalid}` }, 400)
+  // 付费功能:只对有活跃订阅的用户开放。服务端是真正的门,前端的「付费」标识只是展示;
+  // 已绑定的域名不在这里收回(用户退订后存量继续可用,直到主动解绑 —— 避免线上站点突然 404)。
+  if (!(await activePlan(c.env.DB, c.get('user').id))) return c.json({ code: 'domain.planRequired' }, 402)
 
   // 本地已被别的项目占用(含本项目自己的另一条)
   const existing = await c.env.DB.prepare('SELECT id, project_id FROM project_domains WHERE hostname = ?').bind(hostname).first<{ id: string; project_id: string }>()
@@ -99,11 +103,12 @@ app.post('/:id/domains', async (c) => {
     return c.json({ domain: toView(saved, c.env.CF_SAAS_CNAME_TARGET!) }, 201)
   } catch (err) {
     if (err instanceof SaasError) {
-      // Cloudflare 侧已存在同 hostname(别的 SaaS provider 或本 zone 的历史残留)
-      if (err.cfCode === 1063 || err.cfCode === 1100 || err.cfCode === 1004) return c.json({ code: 'domain.taken' }, 409)
-      if (err.cfCode === 1404 || err.cfCode === 1403) return c.json({ code: 'domain.notConfigured' }, 503)
-      if (err.cfCode === 1234) return c.json({ code: 'domain.invalid' }, 400)
+      // 错误码来自 Cloudflare 官方表(见 src/lib/saas.ts 的 CF_ERR / isHostnameRejected)
+      if (err.cfCode === CF_ERR.DUPLICATE) return c.json({ code: 'domain.taken' }, 409)
+      if (isHostnameRejected(err.cfCode)) return c.json({ code: 'domain.invalid' }, 400)
+      if (err.cfCode === CF_ERR.NO_QUOTA || err.cfCode === CF_ERR.QUOTA_EXCEEDED) return c.json({ code: 'domain.notConfigured' }, 503)
     }
+    console.error('[domains] create custom hostname failed:', err)
     throw err
   }
 })
@@ -121,7 +126,7 @@ app.delete('/:id/domains/:domainId', async (c) => {
       await deleteCustomHostname(c.env.CF_SAAS_TOKEN, c.env.CF_SAAS_ZONE_ID, row.cf_id)
     } catch (err) {
       // Cloudflare 侧已经不在了:本地照样删掉,不要把用户卡住
-      if (!(err instanceof SaasError && (err.cfCode === 1100 || err.cfCode === 7003))) throw err
+      if (!(err instanceof SaasError && err.cfCode === CF_ERR.NOT_FOUND)) throw err
     }
   }
   await c.env.DB.prepare('DELETE FROM project_domains WHERE id = ?').bind(row.id).run()

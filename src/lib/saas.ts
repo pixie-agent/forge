@@ -51,6 +51,23 @@ export type DomainView = {
 const CF_API = 'https://api.cloudflare.com/client/v4'
 
 /** Cloudflare API 侧的错误码,调用方据此区分「已占用」「超出额度」等 */
+/** Cloudflare custom-hostnames API 的错误码(官方表:reference/status-codes/custom-hostnames.mdx) */
+export const CF_ERR = {
+  /** zone 没开 SSL for SaaS */
+  NO_QUOTA: 1404,
+  /** zone 的 hostname 配额用尽 */
+  QUOTA_EXCEEDED: 1405,
+  /** 同 hostname 在本 zone 已存在(别的项目 / 历史残留) */
+  DUPLICATE: 1406,
+  /** custom hostname 在 Cloudflare 侧已不存在 */
+  NOT_FOUND: 1436,
+} as const
+
+/** 1407–1411:Cloudflare 侧的 hostname 格式 / 保留域校验失败(含 example.com、非 ASCII、无法解析公共后缀) */
+export function isHostnameRejected(cfCode: number): boolean {
+  return cfCode >= 1407 && cfCode <= 1411
+}
+
 export class SaasError extends Error {
   constructor(
     public readonly cfCode: number,
@@ -93,7 +110,7 @@ export async function createCustomHostname(token: string, zoneId: string, hostna
   return snapshot(r)
 }
 
-/** 读单个 custom hostname;Cloudflare 侧已不存在时抛 SaasError(cfCode 1100 / 7003) */
+/** 读单个 custom hostname;Cloudflare 侧已不存在时抛 SaasError(cfCode = CF_ERR.NOT_FOUND) */
 export async function getCustomHostname(token: string, zoneId: string, cfId: string): Promise<CfHostnameSnapshot> {
   const r = await cfFetch<CfCustomHostname>(token, `/zones/${zoneId}/custom_hostnames/${cfId}`)
   return snapshot(r)

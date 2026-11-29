@@ -22,6 +22,7 @@ const ERROR_KEYS: Record<string, DictKey> = {
   'domain.taken': 'domain.err.taken',
   'domain.duplicate': 'domain.err.duplicate',
   'domain.tooLong': 'domain.err.tooLong',
+  'domain.planRequired': 'domain.err.planRequired',
 }
 
 /** Cloudflare 的 ssl.status → 词条键 */
@@ -74,15 +75,17 @@ export default function DomainPanel({ projectId, published, onNotice }: { projec
   const t = useT()
   const [domains, setDomains] = useState<Domain[]>([])
   const [configured, setConfigured] = useState(true)
+  const [planRequired, setPlanRequired] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
 
   const load = useCallback(async () => {
     try {
-      const d = await api<{ domains: Domain[]; configured: boolean }>(`/api/projects/${projectId}/domains`)
+      const d = await api<{ domains: Domain[]; configured: boolean; planRequired?: boolean }>(`/api/projects/${projectId}/domains`)
       setDomains(d.domains)
       setConfigured(d.configured)
+      setPlanRequired(Boolean(d.planRequired))
     } catch {
       /* leave previous state */
     } finally {
@@ -136,15 +139,37 @@ export default function DomainPanel({ projectId, published, onNotice }: { projec
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-4 p-2 md:p-4">
       <div>
-        <h3 className="text-sm font-medium text-gray-100">{t('domain.title')}</h3>
+        <h3 className="flex flex-wrap items-center gap-2 text-sm font-medium text-gray-100">
+          {t('domain.title')}
+          <span
+            title={t('domain.paidTitle')}
+            className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-300"
+          >
+            {t('domain.paid')}
+          </span>
+        </h3>
         <p className="mt-1 text-xs text-gray-400">{t('domain.intro')}</p>
       </div>
 
+      {planRequired ? (
+        <div className="flex flex-col gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-amber-300">{t('domain.paidTitle')}</p>
+            <p className="mt-0.5 text-xs text-amber-200/70">{t('domain.paidHint')}</p>
+          </div>
+          <a
+            href="/billing"
+            className="whitespace-nowrap rounded-md bg-amber-500/20 px-3 py-1.5 text-xs font-medium text-amber-200 hover:bg-amber-500/30"
+          >
+            {t('domain.upgrade')}
+          </a>
+        </div>
+      ) : null}
       {!configured ? (
         <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">{t('domain.notConfigured')}</p>
       ) : !published ? (
         <p className="rounded-lg border border-gray-700 bg-gray-800/50 px-3 py-2 text-xs text-gray-400">{t('domain.needsPublish')}</p>
-      ) : (
+      ) : planRequired ? null : (
         <form onSubmit={add} className="flex flex-col gap-2 sm:flex-row">
           <input
             value={value}
@@ -165,7 +190,9 @@ export default function DomainPanel({ projectId, published, onNotice }: { projec
       )}
 
       {domains.length === 0 ? null : (
-        <ul className="flex flex-col gap-3">
+        <>
+          {planRequired && <p className="text-xs text-gray-500">{t('domain.paidKept')}</p>}
+          <ul className="flex flex-col gap-3">
           {domains.map((d) => {
             const ready = d.ready
             const sslText = t(SSL_KEYS[d.sslStatus] ?? 'domain.ssl.pending')
@@ -207,7 +234,8 @@ export default function DomainPanel({ projectId, published, onNotice }: { projec
               </li>
             )
           })}
-        </ul>
+          </ul>
+        </>
       )}
     </div>
   )

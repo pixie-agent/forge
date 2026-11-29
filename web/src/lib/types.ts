@@ -4,6 +4,8 @@ export interface User {
   credits: number
   /** 是否已设置邮箱密码;false = 纯 Google 账号,可在这里设置初始密码 */
   has_password: boolean
+  /** 当前订阅档位(plus / pro);null 或缺失 = 免费用户。付费功能(如自定义域名)据此显示标识与锁定 */
+  plan?: 'plan_plus' | 'plan_pro' | null
 }
 
 export interface Project {

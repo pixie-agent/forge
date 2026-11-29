@@ -17,9 +17,14 @@ import type { BillingPlans, BillingSummary, CreditPack, LedgerReason, Subscripti
  *
  * 支付通道未开通(`plans.checkoutReady === false`)时禁用按钮并显示说明 —— 判断来自服务端配置,不猜。
  */
+const CHECKOUT_ERRORS: Record<string, import('../lib/i18n').DictKey> = {
+  'billing.packNeedsFree': 'billing.err.packNeedsFree',
+  'billing.alreadySubscribed': 'billing.err.alreadySubscribed',
+}
+
 export default function Billing() {
   const t = useT()
-  const { refresh } = useAuth()
+  const { user, refresh } = useAuth()
   const [params, setParams] = useSearchParams()
   const [plans, setPlans] = useState<BillingPlans | null>(null)
   const [summary, setSummary] = useState<BillingSummary | null>(null)
@@ -58,11 +63,17 @@ export default function Billing() {
       // 服务端返回 MoR 结账页,直接跳过去
       if (res.url) location.href = res.url
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : t('billing.checkoutNotReady'))
+      const code = (err as Error & { code?: string }).code
+      setNotice(code && CHECKOUT_ERRORS[code] ? t(CHECKOUT_ERRORS[code]) : err instanceof Error ? err.message : t('billing.checkoutNotReady'))
     } finally {
       setBusyId('')
     }
   }
+
+  // 用户类型只有三种:免费 / Plus / Pro,由活跃订阅决定(服务端 /api/auth/me → user.plan)。
+  // 订阅用户不显示充值包、订阅按钮禁用 —— 服务端 checkout 也拦(402 / 409),这里只是不给出会失败的入口。
+  const plan = user?.plan ?? null
+  const planName = plan === 'plan_pro' ? t('billing.plan.pro') : plan === 'plan_plus' ? t('billing.plan.plus') : t('billing.plan.free')
 
   const ready = plans?.checkoutReady ?? false
 
@@ -92,6 +103,17 @@ export default function Billing() {
           <p className="text-sm text-gray-500">{t('common.loading')}</p>
         ) : (
           <div className="space-y-6 sm:space-y-8">
+            {/* 当前套餐:免费 / Plus / Pro。订阅用户看到档位 + 已解锁的能力,不再看到充值包 */}
+            <section
+              className={`rounded-lg border p-4 sm:p-5 ${
+                plan ? 'border-indigo-500/40 bg-indigo-500/10' : 'border-gray-800 bg-gray-900/60'
+              }`}
+            >
+              <p className="text-xs uppercase tracking-wide text-gray-400">{t('billing.currentPlan')}</p>
+              <p className="mt-1 text-2xl font-semibold text-gray-100">{planName}</p>
+              {plan && <p className="mt-1 text-xs leading-relaxed text-indigo-200/80">{t('billing.subscribedHint', { plan: planName })}</p>}
+            </section>
+
             {/* 余额 */}
             <section className="rounded-lg border border-gray-800 bg-indigo-500/5 p-4 sm:p-5">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
@@ -122,7 +144,10 @@ export default function Billing() {
               <p className="mt-1">{t('billing.creditsNotice')}</p>
             </div>
 
-            {/* 充值包 */}
+            {/* 充值包:只对免费用户开放(订阅用户的 credits 每月自动到账,再买包会让用户类型混掉) */}
+            {plan ? (
+              <p className="text-xs text-gray-500">{t('billing.packsSubscribed')}</p>
+            ) : (
             <section>
               <h2 className="text-base font-medium">{t('billing.packs')}</h2>
               <p className="mt-1 text-xs text-gray-500">{t('billing.packsHint')}</p>
@@ -140,20 +165,22 @@ export default function Billing() {
                 ))}
               </div>
             </section>
+            )}
 
-            {/* 订阅 */}
+            {/* 订阅:已订阅的用户按钮禁用(换档 / 取消走 Creem 客户门户,尚未接入) */}
             <section>
               <h2 className="text-base font-medium">{t('billing.subscribe')}</h2>
               <p className="mt-1 text-xs text-gray-500">{t('billing.subscribeHint')}</p>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                {plans.plans.map((plan) => (
+                {plans.plans.map((p) => (
                   <PlanCard
-                    key={plan.id}
-                    plan={plan}
+                    key={p.id}
+                    plan={p}
                     currency={plans.currency}
-                    busy={busyId === plan.id}
-                    disabled={!ready}
-                    onSubscribe={() => checkout('plan', plan.id)}
+                    busy={busyId === p.id}
+                    current={plan === p.id}
+                    disabled={!ready || plan !== null}
+                    onSubscribe={() => checkout('plan', p.id)}
                   />
                 ))}
               </div>
@@ -316,12 +343,15 @@ function PlanCard({
   currency,
   busy,
   disabled,
+  current,
   onSubscribe,
 }: {
   plan: SubscriptionPlan
   currency: string
   busy: boolean
   disabled: boolean
+  /** 这是用户当前的档位:按钮改成「当前套餐」 */
+  current: boolean
   onSubscribe: () => void
 }) {
   const t = useT()
@@ -341,7 +371,7 @@ function PlanCard({
         disabled={busy || disabled}
         className="mt-5 rounded-xl border border-indigo-500/50 py-2 text-sm font-medium text-indigo-300 hover:bg-indigo-500/10 disabled:opacity-40"
       >
-        {busy ? t('common.loading') : t('billing.subscribeAction')}
+        {busy ? t('common.loading') : current ? t('billing.currentPlan') : t('billing.subscribeAction')}
       </button>
     </div>
   )
