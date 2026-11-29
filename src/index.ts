@@ -10,13 +10,28 @@ import { billingRoutes } from './routes/billing'
 import { internalRoutes } from './routes/internal'
 import { adminRoutes } from './routes/admin'
 import { showcaseRoutes } from './routes/showcase'
-import { serveRoutes } from './routes/serve'
+import { serveRoutes, serveSubdomain } from './routes/serve'
 import { sweepJobs } from './lib/jobs'
 
 // Durable Object(每项目 × 每环境的 SQLite 库)必须从入口模块导出
 export { ProjectDb } from './lib/projectDb'
 
 const app = new Hono<{ Bindings: Env }>()
+
+/**
+ * 项目子域名入口(<slug>.app.1forgen.site):必须在所有平台路由之前。
+ * Host 命中平台子域名后缀时由 serveSubdomain 全权处理(含未命中 slug 的中性 404);
+ * 返回 null 表示是平台域名本身,继续走下面的平台路由。
+ * 注意:Hono 中间件里直接 return 一个 Response 不会成为响应,必须赋给 c.res。
+ */
+app.use('*', async (c, next) => {
+  const hit = await serveSubdomain(c)
+  if (hit) {
+    c.res = hit
+    return
+  }
+  await next()
+})
 
 app.route('/api/auth', authRoutes)
 app.route('/api/projects', projectRoutes)
@@ -34,13 +49,20 @@ app.route('/api/admin', adminRoutes)
 app.route('/api/showcase', showcaseRoutes)
 // 内部回调:Cloud Run agent 上报进度(X-Agent-Secret 保护,不对外)
 app.route('/internal', internalRoutes)
-// 生成应用的对外服务:发布页 /s/:slug/*、草稿预览 /p/:token/*(含各自的 /api 后端)
+// 生成应用的对外服务:旧的 /s/:slug → 301 到子域名;草稿预览 /p/:token/*(含 /api 后端)。
+// 项目子域名本身的入口在最上面的中间件里(serveSubdomain)。
 app.route('/', serveRoutes)
 
-/** 其余路径交给前端 SPA(assets 已直接命中静态文件,这里兜底);未命中的 /api/* 返回 JSON 404 */
+/** 其余路径交给前端静态资源 + SPA 兜底;未命中的 /api/* 返回 JSON 404。
+ *  assets.run_worker_first = true 之后所有请求都先进这里,所以静态文件也必须由这里原样转给 ASSETS
+ * (以前静态文件在 Worker 之前就被截走,这条兜底从未被静态路径触发过);ASSETS 没有对应文件时
+ * (SPA 前端路由如 /login,not_found_handling 默认 none → 404)才回退到 index.html。 */
 app.get('*', async (c) => {
   if (c.req.path.startsWith('/api/') || c.req.path.startsWith('/internal/')) return c.json({ error: '接口不存在' }, 404)
-  return c.env.ASSETS.fetch(new Request(new URL('/', c.req.url)))
+  const url = new URL(c.req.url)
+  const asset = await c.env.ASSETS.fetch(new Request(url))
+  if (asset.status !== 404) return asset
+  return c.env.ASSETS.fetch(new Request(new URL('/', url)))
 })
 
 app.onError((err, c) => {

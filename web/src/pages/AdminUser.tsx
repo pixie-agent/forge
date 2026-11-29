@@ -5,6 +5,7 @@ import AdminJobLog from '../components/AdminJobLog'
 import { api } from '../lib/api'
 import { formatBytes, formatTime } from '../lib/format'
 import type { AdminUserDetail } from '../lib/types'
+import { siteSuffix, siteUrl } from '../lib/site-url'
 
 /** 积分流水类型文案(与服务端 credit_ledger.reason 对应,后台固定中文) */
 const CREDIT_REASON_LABELS: Record<string, string> = {
@@ -262,13 +263,13 @@ export default function AdminUser() {
                             <div className="flex flex-col gap-1">
                               {p.status === 'published' && (
                                 <a
-                                  href={`/s/${p.slug}`}
+                                  href={siteUrl(p.slug)}
                                   target="_blank"
                                   rel="noreferrer"
                                   onClick={(e) => e.stopPropagation()}
                                   className="text-indigo-400 hover:text-indigo-300"
                                 >
-                                  /s/{p.slug}
+                                  {p.slug}{siteSuffix()}
                                 </a>
                               )}
                               {p.draft?.preview_token && (

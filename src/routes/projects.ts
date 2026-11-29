@@ -8,7 +8,7 @@ import { projectSchema, runProjectSql } from '../lib/projectDb'
 import { ACTIVE_STATUS_SQL } from '../lib/jobHelpers'
 import { logEvent } from '../lib/events'
 import { createZip } from '../lib/zip'
-import { newUniqueSlug } from '../lib/slug'
+import { newUniqueSlug, publicSiteUrl, validateSlug } from '../lib/slug'
 
 const app = new Hono<AppEnv>()
 app.use('*', requireUser)
@@ -245,8 +245,49 @@ app.post('/:id/publish', async (c) => {
     .bind(version, project.id)
     .run()
   await logEvent(c.env.DB, c.get('user').id, 'publish', { projectId: project.id, version })
-  const url = new URL(`/s/${project.slug}`, c.req.url).toString()
+  const url = publicSiteUrl(project.slug, c.env.PUBLIC_BASE_URL)
   return c.json({ slug: project.slug, url, published_version: version })
+})
+
+/**
+ * 修改项目的公开子域名 slug(<slug>.app.1forgen.site)。
+ * 用户可随时改,唯一要求是不与其他项目重复;唯一性由 projects.slug 的 UNIQUE 约束兜底竞态。
+ * 校验失败返回 { code: 'slug.<code>' }(不带中文 error,由前端按界面语言翻译成具体文案)。
+ */
+app.put('/:id/slug', async (c) => {
+  const project = await ownedProject(c, c.req.param('id'))
+  if (!project) return c.json({ error: '项目不存在' }, 404)
+  const body = await c.req.json<{ slug?: string }>().catch(() => ({}) as { slug?: string })
+  const slug = String(body.slug ?? '').trim().toLowerCase()
+  const invalid = validateSlug(slug)
+  if (invalid) return c.json({ code: `slug.${invalid}` }, 400)
+  if (slug === project.slug) return c.json({ slug, url: publicSiteUrl(slug, c.env.PUBLIC_BASE_URL) })
+  const taken = await c.env.DB.prepare('SELECT id FROM projects WHERE slug = ?').bind(slug).first()
+  if (taken) return c.json({ code: 'slug.taken' }, 409)
+  try {
+    await c.env.DB
+      .prepare("UPDATE projects SET slug = ?, updated_at = datetime('now') WHERE id = ?")
+      .bind(slug, project.id)
+      .run()
+  } catch (err) {
+    // 并发下另一个请求刚占了这个 slug:UNIQUE 约束兜底
+    if (String(err).includes('UNIQUE')) return c.json({ code: 'slug.taken' }, 409)
+    throw err
+  }
+  await logEvent(c.env.DB, c.get('user').id, 'slug_change', { projectId: project.id, from: project.slug, to: slug })
+  return c.json({ slug, url: publicSiteUrl(slug, c.env.PUBLIC_BASE_URL) })
+})
+
+/** 检查某个 slug 是否可用(输入时即时校验,不做写入) */
+app.get('/:id/slug/check', async (c) => {
+  const project = await ownedProject(c, c.req.param('id'))
+  if (!project) return c.json({ error: '项目不存在' }, 404)
+  const slug = String(c.req.query('slug') ?? '').trim().toLowerCase()
+  const invalid = validateSlug(slug)
+  if (invalid) return c.json({ available: false, reason: invalid })
+  if (slug === project.slug) return c.json({ available: true })
+  const taken = await c.env.DB.prepare('SELECT id FROM projects WHERE slug = ?').bind(slug).first()
+  return c.json({ available: !taken, reason: taken ? 'taken' : undefined })
 })
 
 /** 下线:撤回公开发布页;版本、源码、数据全部保留,随时可再次发布(status 回到 draft 后 /s/:slug 返回 404) */

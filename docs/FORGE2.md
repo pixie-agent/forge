@@ -18,7 +18,7 @@ Conclusion: **use a Cloud Run Service**. One generation = one HTTP request; when
 
 ## 2. Responsibility Boundaries (decided)
 
-- **Cloudflare Worker `forge-v2`** (new project space, new D1): frontend Assets, `/api/auth`, `/api/projects`, `/api/jobs` (SSE + polling), `/s/:slug` publishing, `/api/site` site data, **job dispatch (`waitUntil`) + internal callbacks + cron heartbeat inspection**. **Runs no LLM calls at all.**
+- **Cloudflare Worker `forge-v2`** (new project space, new D1): frontend Assets, `/api/auth`, `/api/projects`, `/api/jobs` (SSE + polling), `<slug>.app.1forgen.site` publishing (Host-based routing, see §24), `/api/site` site data, **job dispatch (`waitUntil`) + internal callbacks + cron heartbeat inspection**. **Runs no LLM calls at all.**
 - **Google Cloud Run Service `forge-agent`**: the sole AI-interaction executor. Uses the **pi coding agent** to write code in an isolated working directory (with `read/write/edit/bash` tools), then runs `vite build` on the platform side and hands the source tree plus build artifacts back.
 - **Boundary rule**: persistence of artifacts, versions, credits, messages, and all **permission logic stay on Cloudflare only**; Cloud Run only returns raw artifacts (`src`/`dist`/`manifest`/`plan`) and progress.
 
@@ -132,7 +132,7 @@ Flow: `ChatPanel` (input stays usable during generation; Enter = "append") → `
 
 - Worker → Cloud Run: request header `X-Agent-Secret` (shared secret). Cloud Run can additionally set `--no-allow-unauthenticated` + have the Worker carry a Google OIDC token to tighten further (roadmap).
 - Cloud Run → Worker: `X-Agent-Secret` validation; `/internal/*` does not mount the user-auth middleware and does not read cookies.
-- Generated pages still go through `/s/:slug`'s CSP `sandbox`, opaque origin, unable to read main-site credentials (unchanged).
+- Generated pages still go through the project subdomain's CSP `sandbox`, opaque origin, unable to read main-site credentials (unchanged).
 - Agent working directory and network: egress from the container to anything other than the LLM gateway and callbacks can later be restricted with VPC egress (roadmap).
 
 ## 7. Cost (Cloud Run)
@@ -344,7 +344,7 @@ The staging environment exists for "develop and validate on staging first, then 
 
 **IAM already in place**: the deployment account `ttswhh@gmail.com` is `roles/owner` on the project (no extra grants needed); the runtime default compute SA already has `secretmanager.secretAccessor` (reading injected secrets), `artifactregistry.writer`, `logging.logWriter`, `iam.serviceAccountUser`, `run.admin`, `editor`.
 
-**End-to-end verification (multi-file)**: `generate` (a minimal pomodoro timer) → Cloud Run agent writes multi-file React source → platform `vite build` → commit callback lands the version (`src_json` into D1, `dist` into R2, `manifest` generated) → preview `GET /p/:token/` 200 → `publish` → `GET /s/:slug/` 200, with `window.__FORGE_API_BASE__="/s/:slug/api"` injected at the entry, Vite hashed assets (`assets/*.js|css`) hitting long cache, `/s/:slug/api/db/:collection` 200. The whole chain works.
+**End-to-end verification (multi-file)**: `generate` (a minimal pomodoro timer) → Cloud Run agent writes multi-file React source → platform `vite build` → commit callback lands the version (`src_json` into D1, `dist` into R2, `manifest` generated) → preview `GET /p/:token/` 200 → `publish` → `GET <slug>.app.1forgen.site/` 200 (historically `/s/:slug/`; see §25), with `window.__FORGE_API_BASE__="/api"` injected at the entry, Vite hashed assets (`assets/*.js|css`) hitting long cache, `<slug>.app.1forgen.site/api/db/:collection` 200. The whole chain works.
 
 ## 12. Admin Console
 
@@ -423,7 +423,7 @@ The backend here is a **platform-provided generic capability** (D1/KV/R2 namespa
 - The commit callback returns `{src, dist, manifest, plan}`; the Worker side's `commit.ts` writes `src` to D1, `dist` to R2, and generates and stores `manifest`.
 
 **Service and backend API**
-- `src/routes/serve.ts`: `/s/:slug/*` (published, env=live) and `/p/:token/*` (draft preview, env=draft, HMAC token bound to project+version) serve build artifacts from R2; the entry HTML gets `window.__FORGE_API_BASE__` injected pointing at the same-origin `/api` subpath; `assets/` long-cached, everything else no-store; SPA fallback to the entry. When a connector binding exists, the entry HTML additionally gets a `window.__FORGE_CONNECTORS__` injected (public non-secret values only, see §19).
+- `src/routes/serve.ts`: `<slug>.app.1forgen.site/*` via `serveSubdomain` (published, env=live; legacy `/s/:slug/*` → 301), `/p/:token/*` (draft preview, env=draft, HMAC token bound to project+version) serve build artifacts from R2; the entry HTML gets `window.__FORGE_API_BASE__` injected pointing at the same-origin `/api` subpath; `assets/` long-cached, everything else no-store; SPA fallback to the entry. When a connector binding exists, the entry HTML additionally gets a `window.__FORGE_CONNECTORS__` injected (public non-secret values only, see §19).
 - `src/lib/appdata.ts`: the platform generic data API; one set of endpoints covering document collections (`/db/:collection`), KV key-value (`/kv/:key`), R2 objects (`/blob/:key`), namespaced by project + environment (draft/live), with CORS on responses (pages run in a sandbox opaque origin). The `/db` storage has migrated from shared D1's `site_data` to per-project-per-environment isolated SQLite (see §15); the HTTP contract is unchanged.
 - `src/lib/projectDb.ts`: one Durable Object per project × per environment (binding `PROJECT_DB`, class `ProjectDb`, `new_sqlite_classes`), instance name `${projectId}:${env}`; carries the `/db` document interface (collection → one fixed-column table) and the owner's SQL console (arbitrary DDL/DML/indexes).
 
@@ -438,7 +438,7 @@ Every "generate" or "chat edit" produces a **new version**; historical versions 
 - **Numbering**: the new version number = `MAX(version_no) + 1` (not `current_version + 1`). This way, even if an old version is "restored" as the current version and then edited further, the new version still sorts last and won't conflict with existing version numbers.
 - **Baseline**: chat edits always use the source of the "currently active version" (`projects.current_version`) as the baseline; viewing a historical version doesn't change the baseline — only "restore" does.
 - **Switching views**: the version dropdown in the workspace preview toolbar can view any historical version (preview + source switch together), with `(当前)` marking the active version.
-- **Restore**: "Restore vN as current version" points `current_version` at that version, and the publish page `/s/:slug` updates accordingly; can be toggled repeatedly. Switching is forbidden while a generation job is in flight (to avoid racing the settling optimistic lock).
+- **Restore**: "Restore vN as current version" points `current_version` at that version, and the publish subdomain `<slug>.app.1forgen.site` updates accordingly; can be toggled repeatedly. Switching is forbidden while a generation job is in flight (to avoid racing the settling optimistic lock).
 - **Publish**: "Publish" applies to the currently active version; the button is disabled when viewing a historical version — restore first.
 - **Delivery/export**: `GET /api/projects/:id/versions/:no/export` zips the version's source tree (`src/lib/zip.ts`, zero-dependency store-only compression); download it and run `npm install && npm run build` locally, or keep it as a deliverable.
 
@@ -470,7 +470,7 @@ Every "generate" or "chat edit" produces a **new version**; historical versions 
 
 | Entry | Auth | Notes |
 | --- | --- | --- |
-| Generated app `/db/:collection` (`/s/:slug/api`, `/p/:token/api`) | Public (CORS, no cookies) | `GET/POST/PUT/PATCH/DELETE`; collection → one fixed-column table `(id, data JSON text, created_at, client_ip)`; the HTTP contract is identical to the old `site_data`, generated apps need no changes; rate-limited with a 500-row cap |
+| Generated app `/db/:collection` (`<slug>.app.1forgen.site/api`, `/p/:token/api`) | Public (CORS, no cookies) | `GET/POST/PUT/PATCH/DELETE`; collection → one fixed-column table `(id, data JSON text, created_at, client_ip)`; the HTTP contract is identical to the old `site_data`, generated apps need no changes; rate-limited with a 500-row cap |
 | Owner SQL console `/api/projects/:id/sql`, `/schema` | Login + owner | Execute arbitrary SQL (DDL/DML/indexes) against that environment's database, list tables / indexes / views with row counts; no statement whitelisting — the user can only touch their own project's, own environment's database |
 
 Internally the DO dispatches by op: `exec` / `schema` / `db.list|add|update|remove|collections` / `counter.incr|counter.get` / `seed` / `seeded` / `destroy`. `counter.*` lands in the internal table `_forge_counters` (underscore-prefixed; `schema()` filters `NOT LIKE '\_%'`, so it's invisible in the owner SQL console's structure tree and can't be modified by mistake). Since 2026-10-17 `db.list` accepts `limit/offset/order/q` and returns `total` (see §14.1); the op name is unchanged and old caller behavior is unchanged.
@@ -479,7 +479,7 @@ The console UI is **DBeaver-style**: a "database structure" tree on the left; cl
 
 ### 15.4 Isolation and Cleanup
 
-- The staging environment (draft) = written via the preview page `/p/:token/api`; the live environment (live) = written via the publish page `/s/:slug/api`; neither sees the other.
+- The staging environment (draft) = written via the preview page `/p/:token/api`; the live environment (live) = written via the publish subdomain `<slug>.app.1forgen.site/api`; neither sees the other.
 - KV / R2 remain shared resources + prefixes (`p:{projectId}:{env}:` / `appdata/{projectId}/{env}/`), using the same "project × environment" isolation scheme as SQLite.
 - On project deletion, `deleteProjectAppData` clears the KV prefix + R2 prefix + `destroyProjectDb` (`deleteAll` on each of the two environments).
 - Deletion order: first delete child tables in foreign-key order within a single D1 batch (`job_messages` → `jobs` → `messages` → `versions` → `site_data` → `project_connectors` → `projects`), then clear R2/KV/DO. D1 has foreign keys on by default (`PRAGMA foreign_keys` always 1); skipping `jobs` makes the final `DELETE FROM projects` fail with `FOREIGN KEY constraint failed` — the 2026-10-25 production 500 on project deletion was exactly this. Object-storage cleanup happens after the DB and failures there only log, avoiding the half-deleted state of "project still exists but artifacts/data are gone".
@@ -657,7 +657,7 @@ After the first draft's build passes, a **separate reviewer sub-agent session** 
 ### 17.5 Staging Verification Checklist
 
 ```bash
-BASE=https://app-staging.1forgen.site/s/<slug>/api
+BASE=https://<slug>.app-staging.1forgen.site/api
 curl -s "$BASE/db/todos?limit=5&offset=0&order=asc&q=买"   # {items:[…],total:N,limit:5,offset:0}
 curl -s -X POST "$BASE/kv/visits/incr" -H 'content-type: application/json' -d '{"by":1}'   # {key,value:1}
 curl -s "$BASE/kv/visits/incr"                             # {key,value:1}
@@ -666,7 +666,7 @@ curl -s "$BASE/blob?prefix=uploads/&limit=50"              # {items:[{key,size,u
 curl -s -X PUT "$BASE/blob" -d x                           # 405(列举只允许 GET)
 ```
 
-After generating, **look at both `/s/<slug>/` (the publish page) and `/p/<token>/` (the preview page)**, checking item by item: plan-card color swatch = the finished product's primary color; one unique h1 per page, uniform section spacing; no horizontal scroll at 390px, no emptiness at 1280px; all three states present in async areas; hover/active/focus-visible/disabled visible; still fully readable under the system's "reduce motion"; data survives refresh, draft and live invisible to each other; console shows **no `SecurityError`**; the `/api/jobs/:id` stage only ever shows `planning|coding|building`; `_forge_counters` is invisible in the owner's "Data → SQL" structure tree.
+After generating, **look at both `<slug>.app-staging.1forgen.site/` (the publish page) and `/p/<token>/` (the preview page)**, checking item by item: plan-card color swatch = the finished product's primary color; one unique h1 per page, uniform section spacing; no horizontal scroll at 390px, no emptiness at 1280px; all three states present in async areas; hover/active/focus-visible/disabled visible; still fully readable under the system's "reduce motion"; data survives refresh, draft and live invisible to each other; console shows **no `SecurityError`**; the `/api/jobs/:id` stage only ever shows `planning|coding|building`; `_forge_counters` is invisible in the owner's "Data → SQL" structure tree.
 
 ### 17.6 Known Limits and Follow-ups
 
@@ -1453,7 +1453,7 @@ Known limitations:
 - The token is a public value (it appears in the browser), not a secret.
 - Ad blockers block `static.cloudflareinsights.com`; treat the numbers as a **lower bound** (commonly 25%–40% blocked).
 - Country is approximated from IP; VPN/proxy users get attributed to the exit country; no cross-day user identification, no cookies.
-- The beacon doesn't cover `/s/:slug` generated sites (that would need separate server-side counting in `serve.ts`).
+- The beacon doesn't cover the `<slug>.app.1forgen.site` generated sites (that would need separate server-side counting in `serve.ts`).
 
 ## 23. Homepage showcase and cloning (2026-10-23)
 
@@ -1487,7 +1487,7 @@ Index `idx_projects_featured(featured, featured_at)`.
 - `GET /api/showcase` (public): returns only `featured = 1` published projects with `published_version >= 1`,
   at most 12 by `featured_at DESC`; fields limited to `id/slug/name/description/tags/featured_at/updated_at`.
 - The homepage (`Landing.tsx`) renders 「精选案例」 between the example-ideas and pricing sections; when the list is empty the whole
-  block isn't rendered. The card cover is a **live preview** of the online site: `<iframe src="/s/:slug/">` mounted at 400% size then
+  block isn't rendered. The card cover is a **live preview** of the online site: `<iframe src="<slug>.app.1forgen.site/">` mounted at 400% size then
   `scale(0.25)` shrunk into an `aspect-[16/10]` box (equivalent to a 1200px-wide desktop viewport), with `loading="lazy"` so it loads
   only when scrolled near. There is no screenshot service, so live embedding is the only implementation where "content updates with
   the site"; the site itself is served by the server with `Content-Security-Policy: sandbox …` (opaque origin), so the embedded page
@@ -1532,7 +1532,7 @@ npm run db:migrate:showcase:remote
 - If a featured project is later unpublished/deleted: the homepage hides it automatically and the clone API returns 404 — no extra cleanup needed;
 - Cloning doesn't copy site data, so dynamic data in the example starts empty in the new project;
 - No per-user clone cap (cloning incurs no model cost); add one if project spam shows up;
-- No screenshot service for homepage cards: the cover is a live iframe of `/s/:slug/` (`loading="lazy"`), and the cost is that when a
+- No screenshot service for homepage cards: the cover is a live iframe of `<slug>.app.1forgen.site/` (`loading="lazy"`), and the cost is that when a
   visitor scrolls near a card, that generated app's assets and data endpoints get loaded (once per card). To cut traffic later, you could
   give cards an IntersectionObserver that mounts only the 1–2 in view, or hook up a screenshot pipeline instead; real thumbnails require
   building one (this design is live preview only).
@@ -1587,3 +1587,69 @@ All three stages of the Cloud Run image pin `node:22.22.1-bookworm-slim`, depend
 dependency tree, and the final process runs as the image's built-in non-root `node` user; the workspace is still writable only at
 `/tmp/forge-agent`, and the template directory is read-only and reused. Docker builds must keep excluding the host `node_modules`
 via `.dockerignore` / `.gcloudignore`.
+
+## 25. Project subdomains: `<slug>.app.1forgen.site` (2026-11-29)
+
+Published projects used to live at a path under the platform domain (`app.1forgen.site/s/<slug>/`). They now live on their
+own subdomain, `<slug>.app.1forgen.site` (staging: `<slug>.app-staging.1forgen.site`), and the user can rename the slug at any
+time as long as it stays unique. Draft preview stays at `/p/:token/`.
+
+### 25.1 Routing: Host-based, in front of every platform route
+
+- `src/lib/slug.ts` holds the slug rules: 3–30 chars of `a-z 0-9 -`, no leading/trailing hyphen, not all digits, not a reserved
+  word (`RESERVED_SLUGS`: the platform's own hostnames, common system/mail names, and `s`/`p`). `slugFromHost()` turns the
+  `Host` header into a slug when it ends with the platform's own hostname (`PUBLIC_BASE_URL`), single level only.
+- `serveSubdomain()` in `src/routes/serve.ts` is invoked by a middleware in `src/index.ts` **before all platform routes**. A
+  published slug → serves `published_version` from R2 with the path as subpath and the data API at same-origin `/api`. An
+  unknown or unpublished slug → neutral `404 Not Found`; it must not fall through to the platform SPA, which would render the
+  platform homepage on the user's subdomain.
+- Hono note: returning a `Response` from `app.use()` middleware does **not** set the response; the middleware assigns `c.res`.
+
+### 25.2 `run_worker_first`: why every request goes through the Worker
+
+Workers Static Assets normally serve a matching file **before** the Worker runs. Project subdomains share the platform's path
+space (`/`, `/assets/*`, `/api/*` are all valid artifact paths too), so by the time a path could be told apart it is already too
+late: without intervention the subdomain root was answered with the platform's `index.html` and an unknown slug got the platform
+homepage. `wrangler.jsonc` → `assets.run_worker_first = true` sends every request to the Worker, which dispatches on `Host`:
+subdomain → artifact; platform domain → the request is passed to `ASSETS` unchanged (`src/index.ts` `app.get('*')`), and only a
+real 404 from ASSETS falls back to the SPA `index.html`. Static assets reached this way are still billed as static asset
+requests, not Worker requests.
+
+### 25.3 DNS and certificate (zone-level, one-time)
+
+Workers Custom Domains do not support wildcards, so `*.app` is a plain **route** (`{ "pattern": "*.app.1forgen.site/*",
+"zone_name": "1forgen.site" }`; staging `*.app-staging.1forgen.site/*`). Plain routes require an explicit `zone_name` /
+`zone_id`. "The more specific route wins": `app.1forgen.site` itself stays on its Custom Domain. The DNS side is two proxied
+wildcard AAAA records in the `1forgen.site` zone, added once via the API/dashboard (the token needs zone-scoped
+`Zone → DNS → Edit`; account-level `Account DNS Settings` does not count):
+
+| Record | Type | Content | Proxy |
+| --- | --- | --- | --- |
+| `*.app.1forgen.site` | AAAA | `100::` | proxied |
+| `*.app-staging.1forgen.site` | AAAA | `100::` | proxied |
+
+No new certificate is needed: the Universal SSL certificate Cloudflare issues for the `app` / `app-staging` Custom Domains
+already carries `*.app.1forgen.site` / `*.app-staging.1forgen.site` in its SANs (verified by TLS handshake).
+
+### 25.4 Old links and environment isolation
+
+- `/s/:slug` and `/s/:slug/*` answer `301` to the subdomain, preserving subpath and query (`redirectLegacy`), so published old
+  links keep working.
+- The subdomain suffix comes from `PUBLIC_BASE_URL` at runtime, never from a build-time constant: production and staging share
+  one `web/dist`, and the frontend gets the base from `GET /api/auth/config` → `site_base` (`web/src/lib/site-url.ts`).
+- Zone-level configuration (the two wildcard records, the routes) is shared by production and staging because both live in the
+  `1forgen.site` zone; only the Worker and its bindings are per-environment.
+
+### 25.5 Slug editing
+
+- `PUT /api/projects/:id/slug` validates (`400 { code: 'slug.<reason>' }`), rejects a taken slug (`409 { code: 'slug.taken' }`,
+  with the `projects.slug UNIQUE` constraint as the race backstop), writes, logs a `slug_change` event and returns `{ slug, url }`.
+  `GET /api/projects/:id/slug/check?slug=` is the read-only availability check used while typing.
+- The workspace's published badge carries a `SlugEditor` (`web/src/components/SlugEditor.tsx`): local rule check, debounced
+  server check, Save/Cancel; all copy through the 11 dictionaries (`slug.*` keys).
+- Default slugs are 5 random chars (`newUniqueSlug`); existing projects keep their slug until renamed.
+
+**Staging verification (2026-11-29)**: `27yemy3a.app-staging.1forgen.site` served the artifact with CSP sandbox and
+`__FORGE_API_BASE__="/api"`; `/api/db/collections` 200; unknown slug → neutral 404 on `/`, `/some/path`, `/assets/x.js`;
+platform domain's real JS asset still `text/javascript`; `/s/demo/deep/path?x=1` → `301 https://demo.app-staging.1forgen.site/deep/path?x=1`;
+renaming the slug flipped the subdomain immediately and the old slug went 404.

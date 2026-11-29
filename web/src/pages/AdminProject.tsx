@@ -5,6 +5,7 @@ import AdminJobLog from '../components/AdminJobLog'
 import { api } from '../lib/api'
 import { formatTime } from '../lib/format'
 import type { AdminProjectDetail, AdminVersionDetail, SiteDataItem } from '../lib/types'
+import { siteUrl } from '../lib/site-url'
 
 type Tab = 'versions' | 'chat' | 'jobs' | 'data'
 
@@ -167,7 +168,7 @@ export default function AdminProject() {
                     </a>
                   )}
                   <a
-                    href={`/s/${project.slug}`}
+                    href={siteUrl(project.slug)}
                     target="_blank"
                     rel="noreferrer"
                     className="rounded-lg border border-emerald-500/40 px-3 py-1.5 text-xs text-emerald-400 hover:bg-emerald-500/10"
@@ -184,7 +185,7 @@ export default function AdminProject() {
                 <span>更新:{formatTime(project.updated_at)}</span>
               </div>
               <div className="mt-1 text-xs text-gray-600">
-                公开链接:<span className="font-mono">{location.origin}/s/{project.slug}</span>
+                公开链接:<span className="font-mono">{siteUrl(project.slug)}</span>
                 {project.status !== 'published' && <span className="ml-2 text-amber-400/80">(未发布,公开页需先发布)</span>}
               </div>
             </div>

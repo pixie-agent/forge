@@ -104,7 +104,7 @@ npm run dev
 npm run dev:web
 ```
 
-Open `http://localhost:5173`. Published pages and preview pages are served by the Worker; verify them at `http://localhost:8787/s/<slug>/` or `/p/<token>/`.
+Open `http://localhost:5173`. Preview pages are served by the Worker; verify them at `http://localhost:8787/p/<token>/`. Published pages live on `<slug>.app.1forgen.site` (staging `<slug>.app-staging.1forgen.site`) and are routed by the `Host` header, so there is no local path form — verify publishing on staging instead (see `docs/FORGE2.md` §25). The legacy `/s/<slug>/` path answers 301 to the subdomain.
 
 On a fresh local database, if Resend or Google OAuth is not configured, email sign-up creates a pending account that never receives mail. For local development only, you can verify the account manually and top up trial credits after registering:
 

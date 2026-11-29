@@ -4,6 +4,7 @@ import AdminBar from '../components/AdminBar'
 import { api } from '../lib/api'
 import { formatTime } from '../lib/format'
 import type { AdminProject, AdminStats } from '../lib/types'
+import { siteSuffix, siteUrl } from '../lib/site-url'
 
 const LIMIT = 20
 
@@ -184,13 +185,13 @@ export default function AdminProjects() {
                       <div className="flex flex-col gap-1">
                         {p.status === 'published' && (
                           <a
-                            href={`/s/${p.slug}`}
+                            href={siteUrl(p.slug)}
                             target="_blank"
                             rel="noreferrer"
                             onClick={(e) => e.stopPropagation()}
                             className="text-indigo-400 hover:text-indigo-300"
                           >
-                            /s/{p.slug}
+                            {p.slug}{siteSuffix()}
                           </a>
                         )}
                         {p.draft?.preview_token && (

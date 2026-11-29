@@ -6,7 +6,7 @@
  *   - R2 对象:  {base}/blob/:key               (上传文件、图片…;GET {base}/blob?prefix= 列举)
  *
  * base 由页面注入的 window.__FORGE_API_BASE__ 决定:
- *   - 发布页:/s/{slug}/api      → env = live
+ *   - 发布页:<slug>.app.1forgen.site/api → "/api"(env = live)
  *   - 预览页:/p/{token}/api     → env = draft(与线上数据隔离)
  * 页面运行在 CSP sandbox 的 opaque origin(Origin: null),故所有响应带 ACAO:*;
  * 不读 session cookie。滥用靠大小 / 行数 / 频率上限约束。

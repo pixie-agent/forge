@@ -16,6 +16,7 @@ import { grantSignupCredits, grantSignupCreditsOnVerify, SIGNUP_CREDITS } from '
 import { hashToken, newVerificationToken, sendVerificationEmail, verificationUrl } from '../lib/email'
 import { parseLang, type Lang } from '../lib/i18n'
 import { activityCookie, activityDay, logEvent, readActivityCookie, touchActivity } from '../lib/events'
+import { publicSiteOrigin } from '../lib/slug'
 
 const app = new Hono<AppEnv>()
 
@@ -370,6 +371,9 @@ app.get('/config', (c) => {
     environment: c.env.ENVIRONMENT ?? 'production',
     // Cloudflare Web Analytics beacon token:各环境在 vars 里独立配置;为空 → 前端不加载 beacon
     web_analytics_token: c.env.WEB_ANALYTICS_TOKEN ?? '',
+    // 平台站点的规范基址(如 https://app.1forgen.site)。前端据此拼用户项目的子域名
+    // <slug>.app.1forgen.site —— 生产与 staging 共用同一份 web/dist,域名只能在运行时下发。
+    site_base: publicSiteOrigin(c.env.PUBLIC_BASE_URL, c.req.url),
   })
 })
 

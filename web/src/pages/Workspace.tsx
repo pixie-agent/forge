@@ -732,6 +732,11 @@ export default function Workspace() {
           onCommit={() => void commitVersion()}
           onPublish={(v) => void publish(v)}
           onUnpublish={unpublish}
+          onRenameSlug={(slug) => setProject((p) => (p ? { ...p, slug } : p))}
+          onNotice={(text, tone) => {
+            setNoticeTone(tone)
+            setNotice(text)
+          }}
           onOpenConnectors={() => setShowConnectors(true)}
           connectorCount={connectorChips.length}
         />

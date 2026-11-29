@@ -5,6 +5,7 @@ import { api } from '../lib/api'
 import { formatTime } from '../lib/format'
 import { useT } from '../lib/i18n'
 import type { Project } from '../lib/types'
+import { siteSuffix, siteUrl } from '../lib/site-url'
 
 export default function Projects() {
   const [items, setItems] = useState<Project[] | null>(null)
@@ -52,7 +53,7 @@ export default function Projects() {
 
   async function copyLink(p: Project) {
     try {
-      await navigator.clipboard.writeText(`${location.origin}/s/${p.slug}`)
+      await navigator.clipboard.writeText(siteUrl(p.slug))
     } catch {
       // 剪贴板不可用时忽略
     }
@@ -112,13 +113,13 @@ export default function Projects() {
                 {p.status === 'published' ? (
                   <div className="mb-3 flex items-center gap-1.5">
                     <a
-                      href={`/s/${p.slug}`}
+                      href={siteUrl(p.slug)}
                       target="_blank"
                       rel="noreferrer"
                       className="min-w-0 flex-1 truncate rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-2.5 py-1.5 text-xs text-emerald-400 hover:bg-emerald-500/10"
-                      title={`/s/${p.slug}`}
+                      title={siteUrl(p.slug)}
                     >
-                      🔗 /s/{p.slug}
+                      🔗 {p.slug}{siteSuffix()}
                     </a>
                     <button
                       onClick={() => copyLink(p)}

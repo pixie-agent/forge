@@ -1,7 +1,8 @@
 /**
  * 生成应用的对外服务:
- *   /s/:slug/*    发布页(env=live):服务线上版本(published_version)的构建产物,并挂载后端数据 API
- *   /p/:token/*   草稿预览(env=draft):用签发的 HMAC 令牌定位项目+版本,无需 cookie
+ *   <slug>.app.1forgen.site/*   发布页(env=live):服务线上版本(published_version)的构建产物,并挂载后端数据 API
+ *   /s/:slug/*                  旧的路径式发布地址 → 301 到对应的子域名(保留子路径与 query)
+ *   /p/:token/*                 草稿预览(env=draft):用签发的 HMAC 令牌定位项目+版本,无需 cookie
  * 产物本体在 R2;入口 HTML 注入 window.__FORGE_API_BASE__ 指向同源 /api 子路径。
  */
 
@@ -12,6 +13,7 @@ import { CORS_HEADERS, handleAppApi } from '../lib/appdata'
 import { artifactPrefix, contentTypeFor, injectRuntime, normalizeAssetPath, verifyPreviewToken } from '../lib/artifacts'
 import { parseLang, type Lang } from '../lib/i18n'
 import { publicConfig } from '../lib/connectors/store'
+import { publicSiteUrl, slugFromHost } from '../lib/slug'
 
 const app = new Hono<{ Bindings: Env }>()
 
@@ -88,19 +90,38 @@ async function serve(c: Context<{ Bindings: Env }>, projectId: string, versionNo
   return (await renderEntry()) ?? c.text('404 Not Found', 404)
 }
 
-/** 发布页:slug → 项目(仅 published)→ 当前版本。用 all:同一路径既服务静态产物(GET),
- *  又承载生成应用的后端数据 API(POST/PUT/DELETE/OPTIONS,见 api/ 子路径)。 */
-app.get('/s/:slug', (c) => c.redirect(`${c.req.path}/`, 301))
-app.all('/s/:slug/*', async (c) => {
-  const slug = c.req.param('slug')
+/**
+ * 子域名入口:Host 头 → slug → 项目(仅 published)→ 当前版本。
+ * 由 src/index.ts 在所有平台路由之前调用;返回 null 表示这个 Host 不是项目子域名,交给平台路由继续处理。
+ * 路径即子路径(域名根 = 项目根),后端数据 API 挂在同源 /api 下。
+ */
+export async function serveSubdomain(c: Context<{ Bindings: Env }>): Promise<Response | null> {
+  const slug = slugFromHost(c.req.header('host') || '', c.env.PUBLIC_BASE_URL)
+  if (!slug) return null
   const row = await c.env.DB
     .prepare("SELECT id, published_version, name FROM projects WHERE slug = ? AND status = 'published'")
     .bind(slug)
     .first<{ id: string; published_version: number; name: string }>()
-  if (!row || row.published_version < 1) return c.text('404 Not Found', 404)
-  const subpath = c.req.path.slice(`/s/${slug}/`.length)
-  return serve(c, row.id, row.published_version, 'live', `/s/${slug}/api`, subpath, row.name)
+  if (!row || row.published_version < 1) {
+    // 未发布 / 不存在的 slug:返回中性 404,不落到平台 SPA(否则会在子域名上渲染出平台首页)
+    return c.text('404 Not Found', 404)
+  }
+  const subpath = c.req.path.replace(/^\/+/, '')
+  return serve(c, row.id, row.published_version, 'live', '/api', subpath, row.name)
+}
+
+/** 旧的路径式发布地址:/s/:slug 与 /s/:slug/(...)→ 301 到 <slug>.<平台域名>/(...),保留子路径与 query。
+ *  已发布的旧链接因此仍可用(wrangler.jsonc 里 workers_dev 的注释专门提醒过这一点)。 */
+app.get('/s/:slug', (c) => redirectLegacy(c, '/', c.req.param('slug')))
+app.all('/s/:slug/*', (c) => {
+  const slug = c.req.param('slug')
+  return redirectLegacy(c, c.req.path.slice(`/s/${slug}`.length), slug)
 })
+function redirectLegacy(c: Context<{ Bindings: Env }>, rest: string, rawSlug: string): Response {
+  const target = new URL(publicSiteUrl(rawSlug.toLowerCase(), c.env.PUBLIC_BASE_URL) + rest)
+  target.search = new URL(c.req.url).search
+  return c.redirect(target.toString(), 301)
+}
 
 /** 草稿预览:HMAC 令牌 → 项目+版本(同样 all,支持预览环境里的数据写入) */
 app.get('/p/:token', (c) => c.redirect(`${c.req.path}/`, 301))

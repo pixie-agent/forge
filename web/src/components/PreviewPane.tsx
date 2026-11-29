@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import CodeEditor from './CodeEditor'
 import DataPanel from './DataPanel'
 import RichText from './RichText'
+import SlugEditor from './SlugEditor'
 import { formatShortTime as formatTime } from '../lib/format'
 import { useT, getActiveLang } from '../lib/i18n'
+import { siteUrl } from '../lib/site-url'
 import type { ArtifactManifest, Project, VersionMeta } from '../lib/types'
 
 interface Props {
@@ -37,6 +39,10 @@ interface Props {
   onPublish: (version: number) => void
   /** 下线:撤回公开发布页(公开链接随即 404) */
   onUnpublish: () => void
+  /** 修改公开子域名(slug);成功后由上层更新 project.slug */
+  onRenameSlug: (slug: string) => void
+  /** 保存结果的提示出口(工作台顶部的 notice 条) */
+  onNotice: (text: string, tone: 'ok' | 'err') => void
   /** 打开项目级「连接器」管理面板(接入外部系统 / 换账号 / 分环境配置) */
   onOpenConnectors: () => void
   /** 已绑定的连接器数量(按草稿环境计),>0 时入口按钮上显示角标 */
@@ -63,6 +69,8 @@ export default function PreviewPane({
   switchingVersion,
   onPublish,
   onUnpublish,
+  onRenameSlug,
+  onNotice,
   onOpenConnectors,
   connectorCount = 0,
   mobileHidden,
@@ -88,7 +96,7 @@ export default function PreviewPane({
   const published = project?.status === 'published'
   /** 线上正在服务的版本号(与「当前工作版本」currentVersion 相互独立) */
   const publishedVersion = project?.published_version ?? 0
-  const publicUrl = project ? `${location.origin}/s/${project.slug}` : ''
+  const publicUrl = project ? siteUrl(project.slug) : ''
   // 多文件产物:源码经平台构建为 dist 存 R2,iframe 用草稿令牌访问 /p/:token/
   // ?lang= 告诉服务端用哪种语言渲染平台自己的角标(「测试环境 · 草稿预览」)
   const previewUrl = previewToken ? `/p/${previewToken}/?lang=${getActiveLang()}` : null
@@ -376,6 +384,9 @@ export default function PreviewPane({
           <span className="flex items-center gap-1.5 text-emerald-300">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
             <span className="font-medium">{t('env.live')} · v{project?.published_version}</span>
+            {project && (
+              <SlugEditor projectId={project.id} slug={project.slug} onRenamed={onRenameSlug} onNotice={onNotice} />
+            )}
             <a
               href={publicUrl}
               target="_blank"

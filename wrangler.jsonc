@@ -7,17 +7,34 @@
   // 静态资源:构建产物在 web/dist,未命中文件的请求(/api/*、/s/*、SPA 路由)进入 Worker
   "assets": {
     "directory": "./web/dist",
-    "binding": "ASSETS"
+    "binding": "ASSETS",
+    // 每个请求都先进 Worker:项目子域名(<slug>.app.1forgen.site)与平台域名共用同一套路径空间
+    // (根路径、/assets/*、/api/* 都可能是项目产物的路径),只能由 Worker 按 Host 头分流,
+    // 不能让静态资源在 Worker 之前按路径截走 —— 否则子域名的根路径会被平台 SPA 的 index.html 顶掉,
+    // 未知 slug 也返回平台首页而不是 404。平台域名的静态请求在 Worker 里原样转给 ASSETS,
+    // 命中静态资源的部分仍按静态资源计费(不消耗 Worker 请求配额)。见 docs/FORGE2.md
+    "run_worker_first": true
   },
   // 对外域名:Custom Domain(不是 route),Cloudflare 自动建 DNS 记录 + 签证书,
   // 前提是 zone 与本 Worker 同账号(1forgen.site 已满足)。根域名 1forgen.site 故意不用,留作以后的官网/落地页。
   // 两个必须一起写的注意点:
   //   1) workers_dev 必须显式 true —— 配置里一旦出现 routes,wrangler 默认把 workers.dev 关掉,
-  //      已发布的 /s/:slug 旧链接、以及还没切过去的 Google 回调地址都会断。
+  //      已发布的 /s/:slug 旧链接(现 301 到子域名)、以及还没切过去的 Google 回调地址都会断。
   //   2) routes 是「可继承」键(和 vars/d1_databases 那类绑定相反),env.staging 不显式写就会继承
   //      顶层这条 → 发 staging 会去抢 app.1forgen.site;所以两套环境各写各的。见 §11.1 / docs/FORGE2.md
   "workers_dev": true,
-  "routes": [{ "pattern": "app.1forgen.site", "custom_domain": true }],
+  // 两条各司其职,且必须都留在这里:
+  //   1) app.1forgen.site 是 Custom Domain。publishCustomDomains 是「替换状态」语义 ——
+  //      部署时 zone 上的 Custom Domain 会与配置完全一致,不在这里的会被删掉。
+  //   2) *.app.1forgen.site/* 是普通 route(通配符),承接用户项目的子域名 <slug>.app.1forgen.site。
+  //      Workers Custom Domain 不支持通配符,所以只能用 route;对应的 DNS 是后台手工加的
+  //      代理 AAAA 记录 *.app → 100::(证书:Custom Domain 自动签的证书已含 *.app.1forgen.site)。
+  //      「更具体的路由优先」:app.1forgen.site 本身仍由上面那条 Custom Domain 处理,不会被通配符接走。
+  //      普通 route(非 Custom Domain)wrangler 要求显式带 zone_name / zone_id,否则配置校验直接报错。
+  "routes": [
+    { "pattern": "app.1forgen.site", "custom_domain": true },
+    { "pattern": "*.app.1forgen.site/*", "zone_name": "1forgen.site" }
+  ],
   // 全新独立资源:本 Worker 用全新的 D1,不与线上 forge 共用任何数据
   // 首次搭建:npx wrangler d1 create forge-v2  → 把输出的 database_id 填到下面
   "d1_databases": [
@@ -130,8 +147,12 @@
       "durable_objects": {
         "bindings": [{ "name": "PROJECT_DB", "class_name": "ProjectDb" }]
       },
-      // 覆盖顶层 routes(routes 是可继承键,不写这里就会继承 app.1forgen.site)
-      "routes": [{ "pattern": "app-staging.1forgen.site", "custom_domain": true }],
+      // 覆盖顶层 routes(routes 是可继承键,不写这里就会继承 app.1forgen.site)。
+      // 通配符路由同理只匹配 staging 自己的子域名 *.app-staging.1forgen.site,与生产的 *.app 互不串线。
+      "routes": [
+        { "pattern": "app-staging.1forgen.site", "custom_domain": true },
+        { "pattern": "*.app-staging.1forgen.site/*", "zone_name": "1forgen.site" }
+      ],
       "vars": {
         "AGENT_URL": "https://forge-agent-staging-323709989821.us-central1.run.app",
         "AGENT_URL_FREE": "https://forge-agent-free-staging-323709989821.us-central1.run.app",

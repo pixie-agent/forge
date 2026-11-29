@@ -9,6 +9,7 @@ import type { ShowcaseItem } from '../lib/types'
 import PublicFooter from '../components/PublicFooter'
 import PublicHeader from '../components/PublicHeader'
 import PricingSection from '../components/PricingSection'
+import { siteUrl } from '../lib/site-url'
 
 /** 示例想法:只存词条键,渲染/点击时才取文本(切语言时按钮文字跟着变) */
 const EXAMPLE_KEYS: DictKey[] = [
@@ -146,14 +147,14 @@ export default function Landing() {
                     站点本身由服务端 CSP sandbox(opaque origin)下发,嵌入不会拿到本页 origin。
                   */}
                   <a
-                    href={`/s/${item.slug}/`}
+                    href={`${siteUrl(item.slug)}/`}
                     target="_blank"
                     rel="noreferrer"
                     aria-label={item.name || t('projects.untitled')}
                     className="relative block aspect-[16/10] overflow-hidden bg-gray-950"
                   >
                     <iframe
-                      src={`/s/${item.slug}/`}
+                      src={`${siteUrl(item.slug)}/`}
                       title=""
                       aria-hidden="true"
                       tabIndex={-1}

@@ -104,7 +104,7 @@ npm run dev
 npm run dev:web
 ```
 
-访问 `http://localhost:5173`。发布页和预览页由 Worker 提供,应通过 `http://localhost:8787/s/<slug>/` 或 `/p/<token>/` 验证。
+访问 `http://localhost:5173`。预览页由 Worker 提供,应通过 `http://localhost:8787/p/<token>/` 验证。发布页位于 `<slug>.app.1forgen.site`(staging 为 `<slug>.app-staging.1forgen.site`),按 `Host` 头分流,本地没有对应的路径形态——发布链路请在 staging 上验证(见 `docs/FORGE2.md` §25)。旧的 `/s/<slug>/` 路径会 301 到子域名。
 
 新建本地数据库时,如果没有配置 Resend 或 Google OAuth,邮箱注册会创建待验证账号但无法收到邮件。仅限本地开发,可以在注册后手动完成验证并补充试用积分:
 
