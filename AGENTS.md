@@ -45,9 +45,12 @@ npm run typecheck && npm run build
 npm run deploy:staging                                          # 2) deploy staging and verify
 npm run agent:deploy:staging                                    #    only needed when agent/ changed
 git switch main && git merge staging && git push origin main    # 3) merge only after verification
+npm ci && npm --prefix web ci && npm --prefix agent ci && npm --prefix agent/template ci   #    if any package.json / lockfile changed
 npm run deploy                                                  # 4) release from main
 npm run agent:deploy:prod                                       #    only needed when agent/ changed
 ```
+
+`git merge` updates tracked files only — `node_modules` is gitignored and stays at whatever the `main` checkout last installed. `npm run deploy` runs `npm run build` first, so with stale `node_modules` it **rebuilds the previous bundle and reports success** (2026-11-30: a release whose whole point was Vite 6 → 8 uploaded the byte-identical Vite 6 bundle; caught only because the entry hash had not changed). Whenever a merge touches any `package.json` or lockfile, run the four `npm ci` lines in the `main` checkout before deploying, and compare the entry asset hash in `web/dist/assets/` against the one verified on staging.
 
 ### Hard gates for production deploys (script-enforced, do not bypass)
 
