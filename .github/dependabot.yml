@@ -1,24 +1,34 @@
 version: 2
+# Dependency updates target `staging`, not the default branch: `main` is the releasable
+# baseline (AGENTS.md §1), so upgrades — including major versions like TypeScript 5 → 7
+# or Vite 6 → 8 — have to pass a staging deploy before they reach `main`.
+# Without `target-branch` Dependabot opens PRs against the default branch (`main`).
 updates:
   - package-ecosystem: npm
     directory: /
     schedule: { interval: weekly }
+    target-branch: staging
     groups: { worker-dependencies: { patterns: ["*"] } }
   - package-ecosystem: npm
     directory: /web
     schedule: { interval: weekly }
+    target-branch: staging
     groups: { web-dependencies: { patterns: ["*"] } }
   - package-ecosystem: npm
     directory: /agent
     schedule: { interval: weekly }
+    target-branch: staging
     groups: { agent-dependencies: { patterns: ["*"] } }
   - package-ecosystem: npm
     directory: /agent/template
     schedule: { interval: weekly }
+    target-branch: staging
     groups: { template-dependencies: { patterns: ["*"] } }
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
+    target-branch: staging
   - package-ecosystem: docker
     directory: /agent
     schedule: { interval: monthly }
+    target-branch: staging
