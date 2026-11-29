@@ -3,6 +3,7 @@ import type { Env } from './types'
 import { authRoutes } from './routes/auth'
 import { projectRoutes } from './routes/projects'
 import { projectConnectorRoutes } from './routes/projectConnectors'
+import { domainRoutes } from './routes/domains'
 import { connectionRoutes } from './routes/connections'
 import { generateRoutes } from './routes/generate'
 import { jobRoutes } from './routes/jobs'
@@ -37,6 +38,8 @@ app.route('/api/auth', authRoutes)
 app.route('/api/projects', projectRoutes)
 // 项目级连接器(与 projectRoutes 并列挂在同一前缀:GET/PUT/DELETE /api/projects/:id/connectors)
 app.route('/api/projects', projectConnectorRoutes)
+// 自定义域名(与 connectors 并列挂在同一前缀:GET/POST /api/projects/:id/domains,DELETE /api/projects/:id/domains/:domainId)
+app.route('/api/projects', domainRoutes)
 app.route('/api/projects', generateRoutes)
 app.route('/api/jobs', jobRoutes)
 // 计费:价目表(公开)、账户摘要、Creem 结账与 webhook

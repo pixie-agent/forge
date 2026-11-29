@@ -1653,3 +1653,101 @@ already carries `*.app.1forgen.site` / `*.app-staging.1forgen.site` in its SANs 
 `__FORGE_API_BASE__="/api"`; `/api/db/collections` 200; unknown slug → neutral 404 on `/`, `/some/path`, `/assets/x.js`;
 platform domain's real JS asset still `text/javascript`; `/s/demo/deep/path?x=1` → `301 https://demo.app-staging.1forgen.site/deep/path?x=1`;
 renaming the slug flipped the subdomain immediately and the old slug went 404.
+
+## 26. Custom domains for user projects (Cloudflare for SaaS) (2026-11-29)
+
+Users can point a domain they own anywhere (Namecheap, GoDaddy, their own Cloudflare account, …) at a published
+project. The domain does **not** have to be on Cloudflare: the only thing the user does is add a CNAME record at
+their own DNS provider. Apex domains (`example.com`) cannot carry a CNAME per the DNS spec; apex proxying is an
+Enterprise add-on, so the UI tells users to bind a subdomain such as `www.` (an apex works only if the user's DNS
+provider offers ALIAS/ANAME, which is not promised).
+
+### 26.1 Traffic path
+
+```
+www.customer.com  CNAME  customers.1forgen.site   (user's DNS, any registrar)
+   → enters the 1forgen.site zone (Cloudflare for SaaS)
+   → zone route "*/*" → forge-v2
+   → Host header lookup in project_domains → serve() (same code path as <slug>.app.1forgen.site)
+```
+
+No real origin server exists. `proxy-fallback.1forgen.site` (`AAAA 100::`, proxied) is the zone's **fallback
+origin**, which is only required so that Cloudflare accepts custom hostnames; a matching Worker route processes the
+request before origin resolution, so the fallback is never contacted. Without a matching route Cloudflare tries the
+fallback and answers `522`.
+
+### 26.2 Zone-level, one-time configuration (API, token with `Zone → DNS → Edit` + `Zone → SSL and Certificates → Edit`)
+
+| Step | Call / record |
+| --- | --- |
+| Fallback origin DNS | `AAAA proxy-fallback.1forgen.site → 100::` (proxied) |
+| CNAME target | `CNAME customers.1forgen.site → proxy-fallback.1forgen.site` (proxied) |
+| Set fallback origin | `PUT /zones/{zone}/custom_hostnames/fallback_origin {"origin":"proxy-fallback.1forgen.site"}` → `active` |
+| Route | `{"pattern":"*/*","zone_name":"1forgen.site"}` in `wrangler.jsonc` (production only, see §26.3) |
+| Quota | SSL for SaaS must be enabled on the zone (dashboard → SSL/TLS → Custom Hostnames). Free plan: 100 hostnames included, $0.10/extra/month, hard cap 50,000. Before enabling, `custom_hostnames` answers `1404 No quota has been allocated`. |
+
+The Worker's own API token is the secret `CF_SAAS_TOKEN` (account-owned token `forge-saas-worker`,
+`SSL and Certificates Write + Read` on `1forgen.site` only). `CF_SAAS_ZONE_ID` and `CF_SAAS_CNAME_TARGET` are
+plain `vars` and identical in both environments because they are zone-level. **Never put a broad token in the
+Worker** — the one in the local shell has billing permissions and is for one-off zone configuration only.
+
+### 26.3 Why staging does not serve custom-domain traffic
+
+Worker routes are evaluated **by the request's Host**. A user's domain is arbitrary, so no hostname pattern can
+match it; the only route that works is the zone-wide `"*/*"`. That route is unique per zone and can point at a
+single Worker — and production and staging share the `1forgen.site` zone. Pointing `"*/*"` at the staging Worker
+therefore captures production traffic as well (observed on 2026-11-29: `app.1forgen.site/api/auth/config`
+answered `"environment":"staging"` for about a minute until the route was deleted; no cross-environment writes
+happened because the D1 databases are separate).
+
+Decision: custom-domain traffic is **production only**. `wrangler.jsonc` declares `"*/*"` at the top level and
+deliberately not under `env.staging`. Staging verifies the feature up to the API layer (create custom hostname,
+certificate issuance, status refresh, unbind), all of which are environment-local. The Host-based serving path
+itself is shared with project subdomains and is fully verifiable on staging via `<slug>.app-staging.1forgen.site`.
+
+### 26.4 Application layer
+
+- Table `project_domains` (`schema.migrate-domains.sql`): `hostname` is globally `UNIQUE` — the Worker's lookup
+  key, and the same uniqueness Cloudflare enforces zone-wide. `cf_id`, `status`, `ssl_status`,
+  `verification_json` mirror the Cloudflare object; `status` / `ssl_status` are only ever written from the API
+  response, never from the client. No foreign key on purpose (consistent with the rest of the schema); project
+  deletion unbinds domains explicitly.
+- `src/lib/saas.ts` — Cloudflare client (`createCustomHostname` / `getCustomHostname` / `deleteCustomHostname`,
+  `SaasError` with the Cloudflare error code), hostname normalization + validation (`*.1forgen.site` and
+  `*.workers.dev` are rejected so nobody can claim a platform hostname) and the `DomainView` projection.
+- `src/lib/domains.ts` — `projectByDomain` returns `not_found` (host is nobody's domain → platform routes),
+  `not_ready` (bound but Cloudflare `status != active`, or project unpublished → neutral 404, never the platform
+  SPA on the user's domain) or `ok`. `refreshDomain` pulls the Cloudflare state and writes it back.
+- `src/routes/serve.ts` — `serveSubdomain` first tries the platform-subdomain suffix (cheap, no DB), then the
+  custom-domain table for any other Host except the platform's own hostname and `*.workers.dev`.
+- `src/routes/domains.ts` — `GET / POST /api/projects/:id/domains`, `DELETE /api/projects/:id/domains/:domainId`
+  (require a session; error codes `domain.<invalid|forbidden|taken|duplicate|tooLong|notConfigured>`).
+- `src/routes/projects.ts` — deleting a project deletes the Cloudflare custom hostnames first so the names are
+  released, then the rows.
+- Frontend: a fourth **Domains** tab (`nav.domains`) in `PreviewPane` → `DomainPanel` (add, DNS instructions with
+  copy buttons, 10-second polling while not ready, unbind). Shown only for published projects. All copy through
+  the 11 dictionaries (`domain.*`).
+
+### 26.5 What the user has to do, and timings
+
+1. Add the domain → the UI shows the `CNAME` to `customers.1forgen.site` plus the ownership TXT
+   (`_cf-custom-hostname.<host>`) and, once Cloudflare has computed them, one or two `_acme-challenge.<host>` TXT
+   records.
+2. A hostname is ready only when `status == active` **and** `ssl.status == active`. Until the certificate is
+   issued the edge refuses the TLS handshake (no fallback certificate is presented for a custom hostname).
+3. Measured on 2026-11-29 with a real hostname: ownership verification `active` ≈ 5 s after the CNAME + TXT were
+   in place; certificate `active` ≈ 3 minutes after the ACME TXT records were added.
+
+### 26.6 Verified on staging (2026-11-29)
+
+API layer: validation (`forbidden`, `invalid`), add → `201` with Cloudflare `pending` + ownership TXT, duplicate
+→ `duplicate` / `taken` (`409`), status refresh surfacing the `_acme-challenge` records, unbind → `200` and the
+object gone on the Cloudflare side. Real traffic was proven once with a subdomain of the platform's own zone bound
+as a custom hostname while `"*/*"` pointed at staging for about a minute: `https://demo.1forgen.site/` returned the
+published project with `CN=demo.1forgen.site` (Cloudflare TLS CA) and `__FORGE_API_BASE__="/api"`. Everything
+created for that test (custom hostnames, DNS records, rows, temporary session) was removed afterwards.
+
+Not yet done: a per-plan limit on the number of domains per project (Cloudflare quota is 50,000; the feature is
+intended as a paid add-on, so `POST /domains` currently has no quota check). Production release of this feature
+needs `npm run db:migrate:domains:remote`, `wrangler secret put CF_SAAS_TOKEN` (production, no `--env`), and the
+`"*/*"` route going live with the production deploy.

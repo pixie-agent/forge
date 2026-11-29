@@ -14,6 +14,7 @@ import { artifactPrefix, contentTypeFor, injectRuntime, normalizeAssetPath, veri
 import { parseLang, type Lang } from '../lib/i18n'
 import { publicConfig } from '../lib/connectors/store'
 import { publicSiteUrl, slugFromHost } from '../lib/slug'
+import { hostFromHeader, projectByDomain } from '../lib/domains'
 
 const app = new Hono<{ Bindings: Env }>()
 
@@ -91,23 +92,32 @@ async function serve(c: Context<{ Bindings: Env }>, projectId: string, versionNo
 }
 
 /**
- * 子域名入口:Host 头 → slug → 项目(仅 published)→ 当前版本。
- * 由 src/index.ts 在所有平台路由之前调用;返回 null 表示这个 Host 不是项目子域名,交给平台路由继续处理。
- * 路径即子路径(域名根 = 项目根),后端数据 API 挂在同源 /api 下。
+ * 项目站点入口,按 Host 头分流,由 src/index.ts 在所有平台路由之前调用:
+ *   1) <slug>.<平台域名>          → 平台子域名(slug.ts),仅 published 的项目
+ *   2) 用户自己的域名(自定义域名) → project_domains(domains.ts),仅 Cloudflare 侧 active 的行
+ * 返回 null 表示这个 Host 两种都不是(平台域名本身、workers.dev、本地),交给平台路由继续处理。
+ * 命中了但项目不存在 / 未发布 / 未就绪:返回中性 404,不落到平台 SPA
+ * (否则会在用户域名上渲染出平台首页)。
  */
 export async function serveSubdomain(c: Context<{ Bindings: Env }>): Promise<Response | null> {
-  const slug = slugFromHost(c.req.header('host') || '', c.env.PUBLIC_BASE_URL)
-  if (!slug) return null
-  const row = await c.env.DB
-    .prepare("SELECT id, published_version, name FROM projects WHERE slug = ? AND status = 'published'")
-    .bind(slug)
-    .first<{ id: string; published_version: number; name: string }>()
-  if (!row || row.published_version < 1) {
-    // 未发布 / 不存在的 slug:返回中性 404,不落到平台 SPA(否则会在子域名上渲染出平台首页)
-    return c.text('404 Not Found', 404)
+  const host = c.req.header('host') || ''
+  const slug = slugFromHost(host, c.env.PUBLIC_BASE_URL)
+  if (slug) {
+    const row = await c.env.DB
+      .prepare("SELECT id, published_version, name FROM projects WHERE slug = ? AND status = 'published'")
+      .bind(slug)
+      .first<{ id: string; published_version: number; name: string }>()
+    if (!row || row.published_version < 1) return c.text('404 Not Found', 404)
+    return serve(c, row.id, row.published_version, 'live', '/api', c.req.path.replace(/^\/+/, ''), row.name)
   }
-  const subpath = c.req.path.replace(/^\/+/, '')
-  return serve(c, row.id, row.published_version, 'live', '/api', subpath, row.name)
+  // 自定义域名:只有 Host 不是平台自身域名时才查表(平台域名 / workers.dev 走平台路由,不打这次 DB)
+  const platformHost = c.env.PUBLIC_BASE_URL ? new URL(c.env.PUBLIC_BASE_URL).hostname.toLowerCase() : ''
+  if (!platformHost || host.toLowerCase() === platformHost || host.toLowerCase().endsWith('.workers.dev')) return null
+  const domain = await projectByDomain(c.env.DB, hostFromHeader(host))
+  // 不是任何项目的域名 → 平台路由;是但未就绪 / 未发布 → 中性 404(不能把平台首页渲染到用户域名上)
+  if (domain.kind === 'not_found') return null
+  if (domain.kind === 'not_ready') return c.text('404 Not Found', 404)
+  return serve(c, domain.projectId, domain.publishedVersion, 'live', '/api', c.req.path.replace(/^\/+/, ''), domain.name)
 }
 
 /** 旧的路径式发布地址:/s/:slug 与 /s/:slug/(...)→ 301 到 <slug>.<平台域名>/(...),保留子路径与 query。

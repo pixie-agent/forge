@@ -3,6 +3,7 @@ import CodeEditor from './CodeEditor'
 import DataPanel from './DataPanel'
 import RichText from './RichText'
 import SlugEditor from './SlugEditor'
+import DomainPanel from './DomainPanel'
 import { formatShortTime as formatTime } from '../lib/format'
 import { useT, getActiveLang } from '../lib/i18n'
 import { siteUrl } from '../lib/site-url'
@@ -76,7 +77,7 @@ export default function PreviewPane({
   mobileHidden,
 }: Props) {
   const t = useT()
-  const [tab, setTab] = useState<'preview' | 'code' | 'data'>('preview')
+  const [tab, setTab] = useState<'preview' | 'code' | 'data' | 'domains'>('preview')
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop')
   const [showHelp, setShowHelp] = useState(false)
   // 移动端:次要操作(版本切换/连接器/帮助)收进「更多」菜单,工具栏只留标签与主操作
@@ -171,7 +172,7 @@ export default function PreviewPane({
     <section className={`${mobileHidden ? 'hidden md:flex' : 'flex'} min-w-0 flex-1 flex-col bg-gray-900`}>
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-gray-800 px-2 py-1.5 md:h-12 md:px-3 md:py-0">
         <div className="flex shrink-0 gap-0.5 md:gap-1">
-          {(['preview', 'code', 'data'] as const).map((tabKey) => (
+          {(['preview', 'code', 'data', 'domains'] as const).map((tabKey) => (
             <button
               key={tabKey}
               onClick={() => setTab(tabKey)}
@@ -179,7 +180,7 @@ export default function PreviewPane({
                 tab === tabKey ? 'bg-gray-800 text-gray-100' : 'text-gray-400 hover:text-gray-200'
               }`}
             >
-              {tabKey === 'preview' ? t('nav.preview') : tabKey === 'code' ? t('nav.code') : t('nav.data')}
+              {tabKey === 'preview' ? t('nav.preview') : tabKey === 'code' ? t('nav.code') : tabKey === 'data' ? t('nav.data') : t('nav.domains')}
             </button>
           ))}
         </div>
@@ -449,6 +450,10 @@ export default function PreviewPane({
         {tab === 'data' ? (
           project ? (
             <DataPanel projectId={project.id} />
+          ) : null
+        ) : tab === 'domains' ? (
+          project ? (
+            <DomainPanel projectId={project.id} published={published} onNotice={onNotice} />
           ) : null
         ) : tab === 'code' ? (
           <CodeEditor

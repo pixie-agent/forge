@@ -314,3 +314,21 @@ CREATE INDEX IF NOT EXISTS idx_user_daily_active_day ON user_daily_active(day);
 CREATE INDEX IF NOT EXISTS idx_user_events_name ON user_events(name, created_at);
 CREATE INDEX IF NOT EXISTS idx_user_events_user ON user_events(user_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_user_events_created ON user_events(created_at);
+-- 自定义域名(2026-11-29,Cloudflare for SaaS):每个已绑定到项目的 hostname 一行。
+-- hostname 是 Worker 按 Host 头查表的键(见 src/lib/domains.ts),所以必须全局 UNIQUE;
+-- Cloudflare 的 custom hostname 对象镜像在 cf_* 列,status / ssl_status 只从 API 刷新,不信任客户端传值。
+-- 已存在的库跑 schema.migrate-domains.sql;这里给全新库建同样的表与索引。
+CREATE TABLE IF NOT EXISTS project_domains (
+  id               TEXT PRIMARY KEY,
+  project_id       TEXT NOT NULL,
+  user_id          TEXT NOT NULL,
+  hostname         TEXT NOT NULL,
+  cf_id            TEXT,
+  status           TEXT NOT NULL DEFAULT 'pending',        -- pending | active | moved | deleted(Cloudflare 侧状态)
+  ssl_status       TEXT NOT NULL DEFAULT 'pending',
+  verification_json TEXT NOT NULL DEFAULT '{}',            -- ownership_verification + ssl.validation_records
+  created_at       TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at       TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_project_domains_hostname ON project_domains(hostname);
+CREATE INDEX IF NOT EXISTS idx_project_domains_project ON project_domains(project_id);

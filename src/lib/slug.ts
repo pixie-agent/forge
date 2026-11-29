@@ -12,8 +12,8 @@
 export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   // 平台自身的域名前缀(生产 / staging)
   'app', 'app-staging', 'www', 'forge', 'forge-v2',
-  // 给自定义域名功能预留的入口(CNAME target / fallback origin)
-  'customers', 'customers-staging',
+  // 自定义域名功能的 zone 级入口(CNAME target / fallback origin),不能当 slug
+  'customers', 'proxy-fallback',
   // 常见的系统 / 邮件 / 协议主机名
   'api', 'admin', 'mail', 'smtp', 'pop', 'imap', 'ftp', 'ns', 'ns1', 'ns2', 'mx',
   'cdn', 'static', 'assets', 'media', 'dev', 'staging', 'prod', 'production', 'test',

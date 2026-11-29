@@ -9,6 +9,7 @@ import { ACTIVE_STATUS_SQL } from '../lib/jobHelpers'
 import { logEvent } from '../lib/events'
 import { createZip } from '../lib/zip'
 import { newUniqueSlug, publicSiteUrl, validateSlug } from '../lib/slug'
+import { deleteCustomHostname, SaasError } from '../lib/saas'
 
 const app = new Hono<AppEnv>()
 app.use('*', requireUser)
@@ -199,6 +200,20 @@ app.get('/:id/versions/:no/export', async (c) => {
 app.delete('/:id', async (c) => {
   const project = await ownedProject(c, c.req.param('id'))
   if (!project) return c.json({ error: '项目不存在' }, 404)
+  // 自定义域名先解绑:Cloudflare 侧的 custom hostname 必须删掉,否则这个 hostname 在 zone 内一直被占着,
+  // 用户以后在别的项目(甚至别的平台)再也加不上。失败不阻断删除,只记日志 —— 本地行照样删,
+  // 残留在 Cloudflare 侧的由后台清理。
+  const domains = await c.env.DB.prepare('SELECT cf_id, hostname FROM project_domains WHERE project_id = ?').bind(project.id).all<{ cf_id: string | null; hostname: string }>()
+  if (c.env.CF_SAAS_TOKEN && c.env.CF_SAAS_ZONE_ID) {
+    for (const d of domains.results) {
+      if (!d.cf_id) continue
+      try {
+        await deleteCustomHostname(c.env.CF_SAAS_TOKEN, c.env.CF_SAAS_ZONE_ID, d.cf_id)
+      } catch (err) {
+        if (!(err instanceof SaasError && (err.cfCode === 1100 || err.cfCode === 7003))) console.error(`[projects] 解绑域名 ${d.hostname} 失败:`, err)
+      }
+    }
+  }
   // 顺序很重要:
   // 1) D1 默认开启外键(jobs/project_connectors/... 都 REFERENCES projects),子表必须先删,
   //    否则 batch 里最后一句 DELETE FROM projects 会报 FOREIGN KEY constraint failed(2026-10-25 生产踩到)。
@@ -210,6 +225,7 @@ app.delete('/:id', async (c) => {
     c.env.DB.prepare('DELETE FROM versions WHERE project_id = ?').bind(project.id),
     c.env.DB.prepare('DELETE FROM site_data WHERE project_id = ?').bind(project.id),
     c.env.DB.prepare('DELETE FROM project_connectors WHERE project_id = ?').bind(project.id),
+    c.env.DB.prepare('DELETE FROM project_domains WHERE project_id = ?').bind(project.id),
     c.env.DB.prepare('DELETE FROM projects WHERE id = ?').bind(project.id),
   ])
   // 清理失败只记日志:项目行已删,再抛 500 会让用户以为没删掉而重复操作;残留对象是孤儿数据,可由后台清理。

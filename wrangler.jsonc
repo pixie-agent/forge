@@ -33,7 +33,13 @@
   //      普通 route(非 Custom Domain)wrangler 要求显式带 zone_name / zone_id,否则配置校验直接报错。
   "routes": [
     { "pattern": "app.1forgen.site", "custom_domain": true },
-    { "pattern": "*.app.1forgen.site/*", "zone_name": "1forgen.site" }
+    { "pattern": "*.app.1forgen.site/*", "zone_name": "1forgen.site" },
+    // 自定义域名的入口(见 docs/FORGE2.md §26.3)。用户域名是任意的,route 按请求的 Host 匹配,
+    // 所以只能用 zone 级的 */* 兜住「所有进入本 zone 的流量」(Cloudflare 文档:Worker as fallback origin)。
+    // 没有这条 route 时 Cloudflare 会去连 fallback origin(100::)→ 522。
+    // **这条 route 是整个 zone 唯一的,只能指向一个 Worker**:staging 不要配它(配了会劫持生产流量,
+    // 2026-11-29 实测过一次)。staging 验证自定义域名只到 API 层(建 hostname / 签证书),真实流量在生产验证。
+    { "pattern": "*/*", "zone_name": "1forgen.site" }
   ],
   // 全新独立资源:本 Worker 用全新的 D1,不与线上 forge 共用任何数据
   // 首次搭建:npx wrangler d1 create forge-v2  → 把输出的 database_id 填到下面
@@ -89,6 +95,12 @@
     // 否则登录直接 redirect_uri_mismatch(错误发生在 Google 侧,平台收不到回调)。
     // workers.dev 地址仍可用(见上面 workers_dev),但不再是规范地址。
     "PUBLIC_BASE_URL": "https://app.1forgen.site",
+    // 自定义域名(Cloudflare for SaaS,非密配置;密钥走 `wrangler secret put CF_SAAS_TOKEN`)。
+    // 两个环境共用 1forgen.site 这一个 zone,所以 zone id 与 CNAME 目标都相同(都是 zone 级的):
+    // 用户在自己的 DNS 里加 `www.their-site.com CNAME customers.1forgen.site`。
+    // 真实流量靠上面 zone 级的 */* route 进本 Worker;staging 故意不配它(见 docs/FORGE2.md §26.3)。
+    "CF_SAAS_ZONE_ID": "f87a3238dcb61b7f36bdf807363dcb54",
+    "CF_SAAS_CNAME_TARGET": "customers.1forgen.site",
     // 计费(MoR = Creem,**非密**配置;密钥走 `wrangler secret put CREEM_API_KEY` / `CREEM_WEBHOOK_SECRET`)。
     // CREEM_PRODUCTS:本地目录 id(src/lib/plans.ts)→ Creem 后台商品 ID 的 JSON 映射。两套门店商品 ID 不同,
     // 所以走 vars 而不是写进代码(AGENTS.md §2)。**留空 = 结账返回「商品未配置」、前端显示「支付通道未开通」**,
@@ -152,11 +164,17 @@
       "routes": [
         { "pattern": "app-staging.1forgen.site", "custom_domain": true },
         { "pattern": "*.app-staging.1forgen.site/*", "zone_name": "1forgen.site" }
+        // 故意不配 */*:它是 zone 级唯一的,指向 staging 会把生产流量也劫持过来。
+        // staging 的自定义域名只验证到 API 层(custom hostname 创建 / 证书签发),真实流量走生产。见 §26.3
       ],
       "vars": {
         "AGENT_URL": "https://forge-agent-staging-323709989821.us-central1.run.app",
         "AGENT_URL_FREE": "https://forge-agent-free-staging-323709989821.us-central1.run.app",
         "PUBLIC_BASE_URL": "https://app-staging.1forgen.site",
+        // 自定义域名:zone 和 CNAME 目标都与生产相同 —— 它们是 zone 级的,只有一份。
+        // staging 只用来验证 API 层(建 custom hostname / 签证书),不接真实流量(不配 */* route)
+        "CF_SAAS_ZONE_ID": "f87a3238dcb61b7f36bdf807363dcb54",
+        "CF_SAAS_CNAME_TARGET": "customers.1forgen.site",
         // 仅 staging 设置;生产不设 → 前端按 production 处理(不显示环境角标)
         "ENVIRONMENT": "staging",
         "EMAIL_FROM": "noreply@1forgen.site",

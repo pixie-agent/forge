@@ -51,6 +51,14 @@ export type Env = {
   /** Cloudflare Web Analytics beacon token(vars,非密)。只在生产配置;staging 留空 → 不加载 beacon。
    *  平台是 SPA,必须走手动 snippet 才能带 `spa:true` 统计前端路由切换;自动注入只记首次加载。 */
   WEB_ANALYTICS_TOKEN?: string
+  /** Cloudflare for SaaS:自定义域名功能的 API token(Worker secret `CF_SAAS_TOKEN`,zone 级
+   *  `Zone → SSL and Certificates → Edit`)。未设置则自定义域名接口返回 saasNotConfigured,不影响其他功能。
+   *  secret 不继承:staging 要用 `--env staging` 另写一次。见 docs/FORGE2.md §26 */
+  CF_SAAS_TOKEN?: string
+  /** Cloudflare for SaaS 所在 zone 的 id(vars):custom hostname 挂在这个 zone 下 */
+  CF_SAAS_ZONE_ID?: string
+  /** 用户域名要 CNAME 到的目标(vars,非密):customers.1forgen.site。zone 级的,两个环境相同 */
+  CF_SAAS_CNAME_TARGET?: string
 }
 
 export interface SessionUser {
