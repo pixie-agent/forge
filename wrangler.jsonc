@@ -163,7 +163,13 @@
       // 通配符路由同理只匹配 staging 自己的子域名 *.app-staging.1forgen.site,与生产的 *.app 互不串线。
       "routes": [
         { "pattern": "app-staging.1forgen.site", "custom_domain": true },
-        { "pattern": "*.app-staging.1forgen.site/*", "zone_name": "1forgen.site" }
+        { "pattern": "*.app-staging.1forgen.site/*", "zone_name": "1forgen.site" },
+        // 下面两条必须显式写出来(与上面 Custom Domain 同名):生产 zone 上有 `*/*` → forge-v2,
+        // 而 **route 的优先级高于 Custom Domain 绑定** —— 只靠 custom_domain 时 app-staging 这个 Host
+        // 会被生产的 */* 接走(2026-11-29 发生产时实测,staging 被生产接管了约 5 分钟)。
+        // wrangler 对 routes 是 replace 语义:这里不写,下次 deploy:staging 就会把它们删掉,再次被劫持。
+        { "pattern": "app-staging.1forgen.site", "zone_name": "1forgen.site" },
+        { "pattern": "app-staging.1forgen.site/*", "zone_name": "1forgen.site" }
         // 故意不配 */*:它是 zone 级唯一的,指向 staging 会把生产流量也劫持过来。
         // staging 的自定义域名只验证到 API 层(custom hostname 创建 / 证书签发),真实流量走生产。见 §26.3
       ],

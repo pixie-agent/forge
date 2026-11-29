@@ -1619,7 +1619,9 @@ requests, not Worker requests.
 
 Workers Custom Domains do not support wildcards, so `*.app` is a plain **route** (`{ "pattern": "*.app.1forgen.site/*",
 "zone_name": "1forgen.site" }`; staging `*.app-staging.1forgen.site/*`). Plain routes require an explicit `zone_name` /
-`zone_id`. "The more specific route wins": `app.1forgen.site` itself stays on its Custom Domain. The DNS side is two proxied
+`zone_id`. Among **plain routes** the more specific one wins: `app.1forgen.site` itself is covered by `*/*` as well, but its
+Custom Domain binding is the exact hostname and is served by `forge-v2` either way. (A Custom Domain binding does
+*not* outrank a plain route for a *different* Worker — see the staging note in §26.3.) The DNS side is two proxied
 wildcard AAAA records in the `1forgen.site` zone, added once via the API/dashboard (the token needs zone-scoped
 `Zone → DNS → Edit`; account-level `Account DNS Settings` does not count):
 
@@ -1705,6 +1707,18 @@ deliberately not under `env.staging`. Staging verifies the feature up to the API
 certificate issuance, status refresh, unbind), all of which are environment-local. The Host-based serving path
 itself is shared with project subdomains and is fully verifiable on staging via `<slug>.app-staging.1forgen.site`.
 
+**The reverse side of the same coin — the production `*/*` route also captures the staging platform domain.**
+Routes take precedence over Workers Custom Domain bindings, and `"*/*"` is a route while `app-staging.1forgen.site`
+is only a Custom Domain. The moment production went live with `"*/*"` (2026-11-29), `app-staging.1forgen.site`
+was answered by the **production** Worker for about five minutes (`site_base` said `https://app.1forgen.site`,
+while `forge-v2-staging.needle.workers.dev` still said `staging` — that is the tell). The fix is in
+`env.staging.routes`: the staging platform host is declared **twice**, once as a Custom Domain and once as plain
+routes (`app-staging.1forgen.site` and `app-staging.1forgen.site/*`); a plain route with the exact hostname is
+more specific than `"*/*"` and wins. Both entries are required: wrangler treats `routes` as replace-state, so a
+route added by hand through the API is deleted by the next `deploy:staging` unless it is also in the config.
+After any change to routes, verify both sides at once: `app.1forgen.site/api/auth/config` → `production`,
+`app-staging.1forgen.site/api/auth/config` → `staging`.
+
 ### 26.4 Application layer
 
 - Table `project_domains` (`schema.migrate-domains.sql`): `hostname` is globally `UNIQUE` — the Worker's lookup
@@ -1748,9 +1762,23 @@ published project with `CN=demo.1forgen.site` (Cloudflare TLS CA) and `__FORGE_A
 created for that test (custom hostnames, DNS records, rows, temporary session) was removed afterwards.
 
 **Paid feature.** Custom domains are gated on an active subscription (Plus / Pro); see §26.7 for the user-type model.
-There is no per-project domain count limit (Cloudflare quota is 50,000). Production release of this feature needs
-`npm run db:migrate:domains:remote`, `wrangler secret put CF_SAAS_TOKEN` (production, no `--env`), and the
-`"*/*"` route going live with the production deploy.
+There is no per-project domain count limit (Cloudflare quota is 50,000).
+
+**Production release (2026-11-29, Worker version `93547e4f`).** The `project_domains` table was created on the
+production D1 with `npm run db:migrate:domains:remote` (table + 2 indexes, 0 rows, 16 users at the time). The
+deploy created `*.app.1forgen.site/*` and `"*/*"` → `forge-v2`; `run_worker_first` is live; legacy `/s/:slug`
+links answer `301` with path and query preserved; unknown `<slug>.app.1forgen.site` answers a plain-text `404`.
+Real published projects were fetched on their subdomains (`aas708ym`, `nnapw5e8`, `uf02z00r`) with the project's
+own backend answering `/api/*`. The `test001.1forgen.store` hostname from the staging test was reached through
+the Cloudflare edge (`--resolve` to `172.67.165.20`, because the local resolver cannot resolve `.store` names):
+TLS handshake with `CN=test001.1forgen.store` (Cloudflare TLS CA), request answered by the **production**
+Worker, falling through to the platform because production D1 has no row for it — the expected behaviour for a
+hostname bound only in staging. The production `CF_SAAS_TOKEN` secret is **not** set yet: the local operator token
+lacks `Account API Tokens Write`, so no account-owned token could be created for production; until it is set,
+`GET/POST /api/projects/:id/domains` answers `configured: false` / `503 domain.notConfigured` and nothing else is
+affected (see §26.4). Setting it: create an account-owned token (`Account → SSL and Certificates → Edit`, zone
+scope `1forgen.site`, same policy as the staging token `forge-saas-worker`), then `npx wrangler secret put
+CF_SAAS_TOKEN` without `--env`.
 
 ### 26.7 User types: Free / Plus / Pro (2026-11-29)
 
