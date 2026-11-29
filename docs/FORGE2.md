@@ -1773,12 +1773,19 @@ own backend answering `/api/*`. The `test001.1forgen.store` hostname from the st
 the Cloudflare edge (`--resolve` to `172.67.165.20`, because the local resolver cannot resolve `.store` names):
 TLS handshake with `CN=test001.1forgen.store` (Cloudflare TLS CA), request answered by the **production**
 Worker, falling through to the platform because production D1 has no row for it — the expected behaviour for a
-hostname bound only in staging. The production `CF_SAAS_TOKEN` secret is **not** set yet: the local operator token
-lacks `Account API Tokens Write`, so no account-owned token could be created for production; until it is set,
-`GET/POST /api/projects/:id/domains` answers `configured: false` / `503 domain.notConfigured` and nothing else is
-affected (see §26.4). Setting it: create an account-owned token (`Account → SSL and Certificates → Edit`, zone
-scope `1forgen.site`, same policy as the staging token `forge-saas-worker`), then `npx wrangler secret put
-CF_SAAS_TOKEN` without `--env`.
+hostname bound only in staging.
+
+**Production secret.** Both environments use the same account-owned token `forge-saas-worker`
+(`355e3f3d…`, zone-scoped `SSL and Certificates Read + Write` on `1forgen.site` only). It is valid for both
+because the zone is shared, and it is least-privilege by design — never put the broad local operator token into
+a Worker. Its value cannot be read back anywhere, so the way to (re)provision a Worker secret from it is to
+**roll** it: `PUT /accounts/{account_id}/tokens/{token_id}/value` (the response `result` is the bare new value,
+not an object; `POST` and `GET` on that path are rejected). Rolling invalidates the old value at once, so write
+the new value to **both** secrets in the same step — `npx wrangler secret put CF_SAAS_TOKEN --env staging` and
+`npx wrangler secret put CF_SAAS_TOKEN` — otherwise the other environment is left with a dead token. Check the
+value is non-empty before piping it into wrangler (an empty secret has been written once by a pipe that did not
+check). Verified on production with a temporary Pro user and project (removed afterwards): `GET …/domains` →
+`configured: true`, bind → `201` with ownership TXT + `_acme-challenge` records from Cloudflare, unbind → `200`.
 
 ### 26.7 User types: Free / Plus / Pro (2026-11-29)
 
