@@ -218,17 +218,20 @@ export default function DomainPanel({ projectId, published, onNotice }: { projec
                   <div className="mt-3 flex flex-col gap-2 border-t border-gray-800 pt-3">
                     <p className="text-xs font-medium text-gray-300">{t('domain.dns.title')}</p>
                     <CopyBox label={t('domain.dns.cname')} record={{ type: 'CNAME', name: d.hostname, value: d.cnameTarget }} />
-                    {d.ownershipHttp && (
-                      <p className="text-xs text-gray-400">
-                        {t('domain.dns.verify')}: <code className="font-mono text-indigo-300">{d.ownershipHttp.url}</code>
-                      </p>
-                    )}
+                    <p className="mt-1 text-[11px] leading-relaxed text-gray-500">{t('domain.dns.hostHint')}</p>
+                    <p className="mt-1 text-xs text-gray-400">{t('domain.dns.verify')}</p>
                     {d.ownership.map((r, i) => (
                       <CopyBox key={`o${i}`} label={t('domain.dns.verify')} record={r} />
                     ))}
                     {d.ssl.map((r, i) => (
                       <CopyBox key={`s${i}`} label={t('domain.dns.verify')} record={r} />
                     ))}
+                    {d.ownershipHttp && (
+                      <p className="text-[11px] leading-relaxed text-gray-600">
+                        {t('domain.dns.httpAlt')}
+                        <code className="ml-1 font-mono text-gray-500">{d.ownershipHttp.url}</code>
+                      </p>
+                    )}
                   </div>
                 )}
               </li>
