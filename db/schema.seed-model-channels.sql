@@ -1,7 +1,7 @@
 -- 通道默认配置(生产,2026-10-23):免费 = MiniMax-M3.1-Flash(排队执行体),VIP = DeepSeek V4.1-Flash。
 --
 -- 幂等:固定 id + INSERT OR IGNORE;若该通道已有 enabled = 1 的配置(部分唯一索引),
--- 这次插入会被忽略,不会出现两条生效配置。先执行 schema.migrate-model-config.sql / v2 / v3。
+-- 这次插入会被忽略,不会出现两条生效配置。先执行 db/schema.migrate-model-config.sql / v2 / v3。
 --
 -- 注意:行里的 base_url / model_id 只是「下发给 agent 的覆盖」;密钥用 api_key_env 选择
 -- 执行体上绑定的 Secret 变量名(表里不存密钥值):

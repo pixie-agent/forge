@@ -1,5 +1,5 @@
 -- 用户大盘/分析埋点(2026-10-22)
--- 已存在的库跑本文件;全新库跑 schema.sql(含同样的列与表)。见 AGENTS.md §3。
+-- 已存在的库跑本文件;全新库跑 db/schema.sql(含同样的列与表)。见 AGENTS.md §3。
 --   staging: npm run db:migrate:analytics:staging
 --   生产:    npm run db:migrate:analytics:remote
 --

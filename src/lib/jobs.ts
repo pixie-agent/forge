@@ -56,7 +56,7 @@ export async function createJob(
     // 增量迁移没跑时 channel 列不存在。降级成旧 INSERT,不让「少一列」把整个生成链路打挂;
     // 通道信息丢失只会让该任务按旧阈值巡检,功能仍可用。
     if (!/no such column/i.test(err instanceof Error ? err.message : String(err))) throw err
-    console.warn('[jobs] channel 列不存在,退回旧 INSERT(请执行 schema.migrate-model-channel.sql)')
+    console.warn('[jobs] channel 列不存在,退回旧 INSERT(请执行 db/schema.migrate-model-channel.sql)')
     result = await insert(false)
   }
   return result.meta.changes ? id : null
@@ -64,7 +64,7 @@ export async function createJob(
 
 /**
  * 任务总龄的计时起点:最近一次派发时间(dispatched_at),没跑迁移时退回 created_at。
- * 人门续跑会刷新 dispatched_at,等用户作答的那段时间不计入总龄(见 schema.migrate-dispatched-at.sql)。
+ * 人门续跑会刷新 dispatched_at,等用户作答的那段时间不计入总龄(见 db/schema.migrate-dispatched-at.sql)。
  */
 const AGE_FROM = 'COALESCE(dispatched_at, created_at)'
 const AGE_FROM_PLAIN = 'created_at'

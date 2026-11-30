@@ -302,7 +302,7 @@ app.get('/me', async (c) => {
 })
 
 /**
- * 读取任务结束邮件通知开关。列来自增量迁移(schema.migrate-job-notify.sql):
+ * 读取任务结束邮件通知开关。列来自增量迁移(db/schema.migrate-job-notify.sql):
  * 没跑迁移时 no such column → 当作开启(与迁移前一致:没有开关,默认发)。
  */
 async function notifyPreference(db: D1Database, userId: string): Promise<boolean> {
@@ -324,7 +324,7 @@ app.post('/notifications', async (c) => {
     await c.env.DB.prepare('UPDATE users SET notify_job_done = ? WHERE id = ?').bind(enabled ? 1 : 0, user.id).run()
   } catch (err) {
     if (/no such column/i.test(err instanceof Error ? err.message : String(err))) {
-      return c.json({ error: '通知开关尚未启用(请先执行 schema.migrate-job-notify.sql)' }, 503)
+      return c.json({ error: '通知开关尚未启用(请先执行 db/schema.migrate-job-notify.sql)' }, 503)
     }
     throw err
   }

@@ -129,10 +129,10 @@ npm run deploy                       # build frontend + deploy Worker (forge-v2)
 npx wrangler tail                    # live logs
 npx wrangler d1 execute DB --remote --command "…"   # query platform metadata (users/projects/versions/jobs/messages)
 
-# Database migrations (one-shot, idempotent; fresh installs use schema.sql directly)
-npm run db:migrate:remote                                   # schema.migrate-multifile.sql (rebuilds versions/jobs)
-npx wrangler d1 execute DB --remote --file=schema.migrate-published-version.sql
-npx wrangler d1 execute DB --remote --file=schema.migrate-fix-current-version.sql
+# Database migrations (one-shot, idempotent; fresh installs use db/schema.sql directly)
+npm run db:migrate:remote                                   # db/schema.migrate-multifile.sql (rebuilds versions/jobs)
+npx wrangler d1 execute DB --remote --file=db/schema.migrate-published-version.sql
+npx wrangler d1 execute DB --remote --file=db/schema.migrate-fix-current-version.sql
 
 # secrets (plaintext address variables live in wrangler.jsonc vars)
 npx wrangler secret put AGENT_SECRET         # same name and value as the Cloud Run side

@@ -1,5 +1,5 @@
 -- 增量迁移:生成过程中「追加要求」的投递队列(见 docs/FORGE2.md §5.2)
--- 已存在的库执行本文件;全新库直接跑 schema.sql 即可(两处定义保持一致)。
+-- 已存在的库执行本文件;全新库直接跑 db/schema.sql 即可(两处定义保持一致)。
 --   npm run db:migrate:steer:staging
 --   npm run db:migrate:steer:remote
 --

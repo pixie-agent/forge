@@ -1,5 +1,5 @@
 -- 计费与用量:任务用量/成本、积分账本、充值订单。
--- 已存在的库跑本文件(增量);全新库跑 schema.sql(含同样的建表语句)。见 AGENTS.md §3。
+-- 已存在的库跑本文件(增量);全新库跑 db/schema.sql(含同样的建表语句)。见 AGENTS.md §3。
 --   staging: npm run db:migrate:billing:staging
 --   生产:    npm run db:migrate:billing:remote
 

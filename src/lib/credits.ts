@@ -21,9 +21,9 @@ export const JOB_COST: Record<string, number> = { generate: 1, chat: 1 }
  * 5 相当于 $0.3~0.75/号(旧值 20 = $1.2~3.0)。
  *
  * 注意:注册与 Google 首次登录都**显式**把这个值写进 `users.credits`(见 src/routes/auth.ts),
- * 不依赖 `schema.sql` 里的列默认值 —— 已存在的库改不了列默认值(SQLite),
+ * 不依赖 `db/schema.sql` 里的列默认值 —— 已存在的库改不了列默认值(SQLite),
  * 靠 DEFAULT 会让老库上的新用户拿到旧额度,和账本记的对不上。
- * `schema.sql` 里的 `DEFAULT 5` 只是新库的兜底,两边仍保持同值以免读代码时误会。
+ * `db/schema.sql` 里的 `DEFAULT 5` 只是新库的兜底,两边仍保持同值以免读代码时误会。
  */
 export const SIGNUP_CREDITS = 5
 

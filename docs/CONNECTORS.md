@@ -300,7 +300,7 @@ Saved keys **never echo back** — the panel only knows "key saved · <name>"; t
 - `src/lib/connectors/{crypto,registry,store}.ts` + `providers/{ga4,stripe}.ts`
 - `src/routes/connections.ts` (list / oauth start / callback / **apikey upload** / revoke / Form-A config)
 - `agent/template/src/lib/connectors.js`
-- `schema.migrate-connectors.sql` (incremental migration, two CREATE TABLEs)
+- `db/schema.migrate-connectors.sql` (incremental migration, two CREATE TABLEs)
 - `web/src/components/{ConnectorChips,ConnectorsPanel}.tsx`
 
 **Changed**

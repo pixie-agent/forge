@@ -54,7 +54,7 @@ agent/                  Cloud Run Agent
 agent/template/         复制进生成应用的 React 模板
 scripts/                部署守卫和运营脚本
 docs/                   架构、连接器和自托管文档
-schema*.sql             新库 schema 与增量迁移
+db/                     新库 schema、增量迁移与种子数据
 wrangler.jsonc          Pixie Agent 维护环境配置
 wrangler.example.jsonc  自托管配置模板
 ```

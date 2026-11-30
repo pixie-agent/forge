@@ -1,5 +1,5 @@
 -- 首页精选案例 + 后台标签(2026-10-23)
--- 已存在的库跑本文件;全新库跑 schema.sql(含同样的列与索引)。见 AGENTS.md §3。
+-- 已存在的库跑本文件;全新库跑 db/schema.sql(含同样的列与索引)。见 AGENTS.md §3。
 --   staging: npm run db:migrate:showcase:staging
 --   生产:    npm run db:migrate:showcase:remote
 --

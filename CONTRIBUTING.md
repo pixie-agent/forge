@@ -28,7 +28,7 @@ npm run check
 
 ## Project rules
 
-- Existing databases must use incremental `schema.migrate-*.sql` migrations. `schema.sql` is for new databases.
+- Existing databases must use incremental `db/schema.migrate-*.sql` migrations. `db/schema.sql` is for new databases.
 - Add every Cloudflare binding to both the top-level environment and `env.staging`; bindings do not inherit.
 - Keep production and staging differences in runtime configuration, never Vite build-time variables.
 - User-facing Web copy must use `web/src/lib/i18n/`; the seven `/admin` pages intentionally remain Chinese-only.

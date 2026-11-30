@@ -8,7 +8,7 @@
 --
 -- 说明:本仓库的 D1 是隔离的 v2 环境,按原计划不保留旧单文件产物与任务历史;
 -- versions/jobs 直接重建,projects / users / messages / sessions / site_data 不受影响。
--- 全新安装无需执行本文件(直接 schema.sql 即可)。
+-- 全新安装无需执行本文件(直接 db/schema.sql 即可)。
 
 DROP TABLE IF EXISTS versions;
 CREATE TABLE versions (

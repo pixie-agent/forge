@@ -139,7 +139,7 @@ export async function activeJobSnapshot(env: Env, projectId: string, userId: str
  * 可续任务快照:项目最近一次任务若为失败或用户手动停止,返回它(带着 error / 半成品 files_preview /
  * 原始 idea / 断点信息),供前端还原「未完成卡片 + 重试 / 从断点继续」;最近任务已完成或仍在跑则返回 null。
  *
- * 断点列来自增量迁移 schema.migrate-checkpoint.sql:没跑迁移时退回不带断点的旧查询,
+ * 断点列来自增量迁移 db/schema.migrate-checkpoint.sql:没跑迁移时退回不带断点的旧查询,
  * 只丢失「继续」能力,不影响失败卡片与重试。
  */
 export async function lastFailedJobSnapshot(db: D1Database, projectId: string, userId: string) {

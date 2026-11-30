@@ -1,5 +1,5 @@
 -- 增量迁移:连接器(见 docs/CONNECTORS.md §4)
--- 已存在的库执行本文件;全新库直接跑 schema.sql 即可(两处定义保持一致)。
+-- 已存在的库执行本文件;全新库直接跑 db/schema.sql 即可(两处定义保持一致)。
 --   npm run db:migrate:connectors:staging
 --   npm run db:migrate:connectors:remote
 --

@@ -155,7 +155,7 @@ Changes (Cloudflare side):
 - `src/lib/jobs.ts`: heartbeat-style status + cron inspection declaring death; `JobStatus` includes the 4th terminal state `cancelled`; `sweepJobs` cleans up orphan `job_messages` rows as a backstop.
 - `src/lib/jobHelpers.ts`: job snapshot queries + `clearJobMessages()` (see §5.2).
 - `src/routes/generate.ts`: `waitUntil` async dispatch; `POST /:id/cancel` (user manual stop); `POST /:id/steer` (mid-generation steering, see §5.2).
-- `schema.sql` / `schema.migrate-steer.sql`: `job_messages` delivery queue table (see §5.2).
+- `db/schema.sql` / `db/schema.migrate-steer.sql`: `job_messages` delivery queue table (see §5.2).
 - `web/src/lib/attachments.ts`, `web/src/components/ChatPanel.tsx`, `web/src/pages/Workspace.tsx`: attachment picking/pasting and limits, mid-generation steering, draggable-resize conversation pane (see §5.2, §18).
 - `src/types.ts`: `Env` gains `AGENT_URL`, `AGENT_SECRET`, `PUBLIC_BASE_URL` (optionally `AGENT_DISPATCH_TIMEOUT_MS` etc.); Workflow types removed.
 - `src/index.ts`: mounts `/internal`; Workflow export removed and cron changed to job inspection.
@@ -189,7 +189,7 @@ npm run deploy                            # 构建前端 + 部署 Worker(名:for
 > The `database_id` in `wrangler.jsonc` is currently the placeholder `REPLACE_WITH_FORGE_V2_D1_ID`; you **must run `d1 create` first and then replace it**, otherwise deployment errors out — this is intentional, to prevent accidentally using the old database.
 > The Worker name `forge-v2` is a brand-new name and will not overwrite the online `forge` (v2 no longer registers a Workflow).
 
-**Google login (optional, coexists with email/password login)**: in Google Cloud Console → "APIs & Services → Credentials", create an "OAuth client ID (Web application)"; put `${PUBLIC_BASE_URL}/api/auth/google/callback` in "Authorized redirect URIs" (locally `http://localhost:8787/api/auth/google/callback`), then store the client ID/secret as Worker secrets: `npx wrangler secret put GOOGLE_CLIENT_ID` and `npx wrangler secret put GOOGLE_CLIENT_SECRET` — if either is missing the feature is disabled and the login page keeps only email/password. Old databases need to run `schema.migrate-google.sql` once (`npm run db:migrate:google:remote`) to add `users.google_sub`; a fresh install of `schema.sql` already includes it. Flow: frontend "Sign in with Google" → `GET /api/auth/google` (a random state stored in an HttpOnly cookie against CSRF, with `idea` passed through alongside the state) → Google authorization page → `GET /api/auth/google/callback` exchanges the code for `id_token` and looks up the account by `sub`; if not found, it matches the **same account** by email and fills back `google_sub` (the email/password account merges with Google; historical data and credits are preserved); only if neither matches does it create a new account (no password, `password_hash` stored as an empty string).
+**Google login (optional, coexists with email/password login)**: in Google Cloud Console → "APIs & Services → Credentials", create an "OAuth client ID (Web application)"; put `${PUBLIC_BASE_URL}/api/auth/google/callback` in "Authorized redirect URIs" (locally `http://localhost:8787/api/auth/google/callback`), then store the client ID/secret as Worker secrets: `npx wrangler secret put GOOGLE_CLIENT_ID` and `npx wrangler secret put GOOGLE_CLIENT_SECRET` — if either is missing the feature is disabled and the login page keeps only email/password. Old databases need to run `db/schema.migrate-google.sql` once (`npm run db:migrate:google:remote`) to add `users.google_sub`; a fresh install of `db/schema.sql` already includes it. Flow: frontend "Sign in with Google" → `GET /api/auth/google` (a random state stored in an HttpOnly cookie against CSRF, with `idea` passed through alongside the state) → Google authorization page → `GET /api/auth/google/callback` exchanges the code for `id_token` and looks up the account by `sub`; if not found, it matches the **same account** by email and fills back `google_sub` (the email/password account merges with Google; historical data and credits are preserved); only if neither matches does it create a new account (no password, `password_hash` stored as an empty string).
 
 **Change / set password (2026-10-22)**: while logged in, `POST /api/auth/password` (`currentPassword?` + `newPassword`); the frontend entry is the top-bar email → `/account`. Accounts with an existing password must provide the current password; pure Google accounts (`password_hash` an empty string) have no current password and can set one directly, after which they can log in to the same account with email + password. A successful password change **revokes all of that user's old sessions** and issues a fresh cookie for the current request; other devices must log in again. There is no "forgot password" email reset flow.
 
@@ -336,9 +336,9 @@ The staging environment exists for "develop and validate on staging first, then 
 
 > **Local dev** (`wrangler dev`) is not a deploy target — it runs against local D1/R2/KV and a local agent on `:8080`. Its gitignored `.dev.vars` sets `ENVIRONMENT=local` (drives the full-log streaming in §4 and the amber `LOCAL` badge); never commit it.
 
-> Multi-file artifacts added two extra steps: **(1)** `npx wrangler kv namespace create forge-v2-appdata` and fill the returned id into `APPDATA.id` in `wrangler.jsonc` (currently a placeholder; deployment fails without it); **(2)** run `schema.migrate-multifile.sql` once against the existing v2 database (rebuilds `versions`/`jobs`; old single-file artifacts and job history are not preserved). Fresh installs can just run `schema.sql`. Then `npm run deploy` deploys the Worker; on the Cloud Run side, since the Dockerfile now preinstalls the `template/` dependencies, one more `gcloud run deploy` is needed.
+> Multi-file artifacts added two extra steps: **(1)** `npx wrangler kv namespace create forge-v2-appdata` and fill the returned id into `APPDATA.id` in `wrangler.jsonc` (currently a placeholder; deployment fails without it); **(2)** run `db/schema.migrate-multifile.sql` once against the existing v2 database (rebuilds `versions`/`jobs`; old single-file artifacts and job history are not preserved). Fresh installs can just run `db/schema.sql`. Then `npm run deploy` deploys the Worker; on the Cloud Run side, since the Dockerfile now preinstalls the `template/` dependencies, one more `gcloud run deploy` is needed.
 
-> Enabling Google login takes one more step: run `schema.migrate-google.sql` once against the existing v2 database (`npm run db:migrate:google:remote`), adding `users.google_sub` and its unique index; skip it if not enabling (the login page automatically hides the Google button).
+> Enabling Google login takes one more step: run `db/schema.migrate-google.sql` once against the existing v2 database (`npm run db:migrate:google:remote`), adding `users.google_sub` and its unique index; skip it if not enabling (the login page automatically hides the Google button).
 
 **APIs already enabled**: `run` / `cloudbuild` / `artifactregistry` / `compute` / `secretmanager`.
 
@@ -780,7 +780,7 @@ The three sub-agents (Planner → Coder → build → Reviewer → rebuild, §5 
 
 **Failure semantics**: an invalid definition (`parsePipeline` returns `null`) falls back to the built-in default *for that job* — a dirty config never blocks generation. The worker validates at save time (`validatePipelineJson` in `src/lib/pipeline.ts`: schemaVersion, step shape (agent / build / gate kinds incl. `approve`/`choose`, typed `output`, `if`), id uniqueness, `needs` referencing, cycle detection — duplicated from the agent since the two codebases share no modules); the agent re-validates defensively.
 
-**Config plumbing** (mirrored on both sides, as always): `platform_pipeline.pipeline_json` (migration `schema.migrate-pipeline.sql`) → `GET/PUT /api/admin/pipeline` → `getPlatformPipeline` → `body.pipeline` (worker `src/lib/agent.ts` `AgentRunRequest.pipeline`) → `RunRequest.pipeline` (agent `src/types.ts`) → `parsePipeline` (agent `src/pipeline.ts`).
+**Config plumbing** (mirrored on both sides, as always): `platform_pipeline.pipeline_json` (migration `db/schema.migrate-pipeline.sql`) → `GET/PUT /api/admin/pipeline` → `getPlatformPipeline` → `body.pipeline` (worker `src/lib/agent.ts` `AgentRunRequest.pipeline`) → `RunRequest.pipeline` (agent `src/types.ts`) → `parsePipeline` (agent `src/pipeline.ts`).
 
 **Known limits**:
 
@@ -937,7 +937,7 @@ cron sweep fails `waiting_human` older than 24h (refund + delete resume). `markJ
 now accept `waiting_human` and clean up the resume objects.
 
 The 3700s total-age ceiling is measured from `jobs.dispatched_at`, **not** `created_at`
-(`schema.migrate-dispatched-at.sql`): a `/respond` resume refreshes it, so the time the user spent at the
+(`db/schema.migrate-dispatched-at.sql`): a `/respond` resume refreshes it, so the time the user spent at the
 gate does not count against the resumed run (otherwise a wait longer than ~1h would be declared timed out
 within minutes of resuming, with a healthy heartbeat). `created_at` stays the creation time for analytics.
 Existing rows are backfilled with `created_at`; queries fall back to `created_at` when the column is missing.
@@ -1032,7 +1032,7 @@ So apart from the few "OAuth-only / worth registering" providers (GA4, GitHub), 
 It reuses exactly the same storage and parsing chain as GA4 (the same `connections` table, the same `CONNECTOR_KEK`, the same `resolveGrants`),
 with the **sole difference being the credential source**: from "a token exchanged with the upstream" to "a key the user pasted in".
 
-### 19.3 Data Model (two tables, `schema.migrate-connectors.sql`)
+### 19.3 Data Model (two tables, `db/schema.migrate-connectors.sql`)
 
 - `connections` (**account level**): one external account can serve multiple projects, avoiding n OAuth round trips for n projects. Credentials are AES-GCM encrypted and stored in `credentials` (master key `CONNECTOR_KEK`), `UNIQUE(user_id, provider, account_label)`; re-authorization overwrites.
 - `project_connectors` (**project-level binding**): `PRIMARY KEY(project_id, provider, env)`. **The `env` dimension is mandatory**, matching KV/R2/DO's "project × environment" scheme, otherwise sooner or later "the draft's test payment lands in the real account".
@@ -1078,7 +1078,7 @@ Aimed at overseas users, **prepaid credits**: signup grants a small trial allowa
 ### 20.1 Terms
 
 - **The unit is the "credit"**. One generation = **1 credit**; `generate` (first generation) and `chat` (chat edit) are priced the same. The price table is `JOB_COST` in `src/lib/credits.ts`; changing prices touches only that one place, no caller changes needed.
-- **Four sources**: signup / first Google login grant (`SIGNUP_CREDITS = 5`, i.e. 5 generations), one-time top-up packs, monthly subscriptions, and **admin manual grants** (`grantAdminCredits` in `src/lib/credits.ts`; single user `POST /api/admin/users/:id/credits`, batch `POST /api/admin/users/credits`, same amount, ≤100 users per call, amount a positive integer ≤100000; grants only, never deductions, one `credit_ledger.reason = admin_grant` row per user). The admin can optionally also send arrival emails: sent only to addresses with `email_verified = 1`, bilingual (zh/en) body reusing `grant.*` from `src/lib/messages/grant.ts`; an email failure does not roll back the credits. Grants are **explicitly written** into `users.credits` (see §20.6), not relying on `schema.sql` column defaults.
+- **Four sources**: signup / first Google login grant (`SIGNUP_CREDITS = 5`, i.e. 5 generations), one-time top-up packs, monthly subscriptions, and **admin manual grants** (`grantAdminCredits` in `src/lib/credits.ts`; single user `POST /api/admin/users/:id/credits`, batch `POST /api/admin/users/credits`, same amount, ≤100 users per call, amount a positive integer ≤100000; grants only, never deductions, one `credit_ledger.reason = admin_grant` row per user). The admin can optionally also send arrival emails: sent only to addresses with `email_verified = 1`, bilingual (zh/en) body reusing `grant.*` from `src/lib/messages/grant.ts`; an email failure does not roll back the credits. Grants are **explicitly written** into `users.credits` (see §20.6), not relying on `db/schema.sql` column defaults.
 - **Failure is free**: when a job fails or the user clicks "Stop", the credits frozen at initiation are refunded in full (both frontend copy and conversation-card wording rest on this promise).
 - Why prepayment rather than monthly post-paid: prepayment is naturally an **abuse gate** (see §20.2), and it keeps cash-flow and bad-debt risk outside the platform.
 
@@ -1097,10 +1097,10 @@ Aimed at overseas users, **prepaid credits**: signup grants a small trial allowa
 - Prices are **snapshots**; changes must note source and date (`pricing.ts` comments record DeepSeek's price tier and source); **unknown models are recorded as 0** (better to under-count than invent); staging's GLM hasn't been priced item by item, so it's 0 for now. Historical costs already in the database are not recomputed — when recalculation is needed, use the raw tokens in `job_usage` (usage is the truth).
 - Usage reporting is **pure statistics**: if the write fails, log it and move on; it never changes a job's terminal state (agent-side `reportUsage` is fire-and-forget).
 
-### 20.4 Data Model (`schema.migrate-billing.sql`; fresh installs see `schema.sql`)
+### 20.4 Data Model (`db/schema.migrate-billing.sql`; fresh installs see `db/schema.sql`)
 
 Four tables: `job_usage` (one row of real usage and cost per job), `credit_ledger` (append-only ledger), `orders` (settled top-up orders), `subscriptions` (subscription states; also holds admin-gifted plans with `provider = 'manual'`, see the admin endpoints above — they are excluded from revenue metrics).
-Existing databases run the incremental migration, **not** `schema.sql` directly (it errors with `no such column`). Once each for staging / production:
+Existing databases run the incremental migration, **not** `db/schema.sql` directly (it errors with `no such column`). Once each for staging / production:
 
 ```bash
 npm run db:migrate:billing:staging     # staging(前面加 yes |,wrangler 会问确认)
@@ -1209,7 +1209,7 @@ Pricing rationale: the marginal cost of one generation ≈ **$0.06–0.15** (LLM
 
 Goal: move "which model, at what price, running how long, whether the review round is on" out of **environment variables in the deploy command** and into admin-managed runtime data, and make every job's real cost **attributable by model/config**.
 
-### 21.1 Data Model (`schema.migrate-model-config.sql`)
+### 21.1 Data Model (`db/schema.migrate-model-config.sql`)
 
 One `model_configs` row = one dispatchable model configuration:
 
@@ -1235,7 +1235,7 @@ One `model_configs` row = one dispatchable model configuration:
   - **The second production incident (2026-10-25, max_tokens truncation)**: after the production free channel switched to `glm-5.3-flash` + the Anthropic dialect, jobs authenticated fine and read the scaffold (6–8 tool calls), but the final thinking round consumed the entire 16384 `max_tokens`, `stop_reason=max_tokens`, and the model ended before ever calling `write`; zero source change → layer 3 judged it failed (frontend shows "模型没有返回可用内容…").
     - Not a credentials issue: logs show real usage (`in≈28k / out≈16.8k / cacheRead≈124k`); on 401 usage is 0.
     - bigmodel's Anthropic endpoint doesn't cap thinking by pi's `thinking.budget_tokens`, so a single thinking round can exceed 16k; OpenAI-compatible rows with `thinkingFormat=zai` constrain thinking via `reasoning_effort`, where 16384 is enough.
-    - Fix: `schema.migrate-glm-max-tokens.sql` raised the Anthropic-dialect GLM row's `max_tokens` to 65536 (pi sums in the thinking budget and caps at 32000 → actual request 40192; the same prompt generated completely in local testing, 775s / 21 rounds / 33 tool calls).
+    - Fix: `db/schema.migrate-glm-max-tokens.sql` raised the Anthropic-dialect GLM row's `max_tokens` to 65536 (pi sums in the thinking budget and caps at 32000 → actual request 40192; the same prompt generated completely in local testing, 775s / 21 rounds / 33 tool calls).
     - `runner.ts` now distinguishes `stopReason=length`: judged `error.modelTruncated` with an explicit hint to "raise this config's max_tokens", no longer conflated with credential/dialect issues.
   - **Precedence of env vs admin**: job-level `model_id` / `base_url` / `api_dialect` / `thinking_level` / `reasoning` / `image_input` / `max_tokens` / `max_run_ms` / `polish_max_ms` / `queue_concurrency` always follow the `model_configs` override; Cloud Run env is only the fallback; `api_key_env` only selects the variable name — the key value still comes from Secrets and the admin can't touch it. `--timeout 3600s` is the hard ceiling; the admin's `max_run_ms` caps at 3400s; env `AGENT_MAX_RUN_MS=1500s` applies only when the config row is missing.
   - Adding a provider = create a Secret + add one `--set-secrets` binding line in `agent:deploy:*` (one-time); after that, switch anytime from the admin.
@@ -1336,7 +1336,7 @@ redeploy the executor" — before going to production, create the secret and run
 Goal: let operations see in one place at `/admin/dashboard` "how many people came, what they did once here, whether they stayed,
 whether they paid, and whether each generation is profitable", instead of manually joining `jobs`, `orders` and `users` across several tables.
 
-### 22.1 Data model (`schema.migrate-analytics.sql`)
+### 22.1 Data model (`db/schema.migrate-analytics.sql`)
 
 | Object | Purpose |
 | --- | --- |
@@ -1413,7 +1413,7 @@ npm run db:migrate:analytics:remote
 ```
 
 The migration file is incremental `ALTER TABLE` + `CREATE TABLE IF NOT EXISTS`; idempotency rests on "run it only once";
-don't repeat `ALTER TABLE` (SQLite reports duplicate column). Fresh databases can run `schema.sql` directly — it already
+don't repeat `ALTER TABLE` (SQLite reports duplicate column). Fresh databases can run `db/schema.sql` directly — it already
 contains the same columns and tables.
 
 ### 22.6 Known limits
@@ -1465,7 +1465,7 @@ into their own site.
 
 ### 23.1 Data layer
 
-`projects` gains three columns (incremental migration `schema.migrate-showcase.sql`; a fresh `schema.sql` already includes them):
+`projects` gains three columns (incremental migration `db/schema.migrate-showcase.sql`; a fresh `db/schema.sql` already includes them):
 
 | Column | Meaning |
 | --- | --- |
@@ -1723,7 +1723,7 @@ After any change to routes, verify both sides at once: `app.1forgen.site/api/aut
 
 ### 26.4 Application layer
 
-- Table `project_domains` (`schema.migrate-domains.sql`): `hostname` is globally `UNIQUE` — the Worker's lookup
+- Table `project_domains` (`db/schema.migrate-domains.sql`): `hostname` is globally `UNIQUE` — the Worker's lookup
   key, and the same uniqueness Cloudflare enforces zone-wide. `cf_id`, `status`, `ssl_status`,
   `verification_json` mirror the Cloudflare object; `status` / `ssl_status` are only ever written from the API
   response, never from the client. No foreign key on purpose (consistent with the rest of the schema); project
@@ -1836,8 +1836,8 @@ keep the workspace open (polling / SSE). A job that reaches a terminal state now
   `src/lib/messages/notify.ts` as one `NotifyStrings` block per language; the HTML is assembled by a single
   shared layout so every language has identical structure and placeholders by construction. `check-i18n.mjs`
   excludes this file (it is not a `zh`-keyed table like the others in `messages/`).
-- **Preference.** `users.notify_job_done` (default 1; `schema.migrate-job-notify.sql`, mirrored in
-  `schema.sql`). Read in `GET /api/auth/me` (like `plan`, deliberately not in `getSessionUser`, which runs on
+- **Preference.** `users.notify_job_done` (default 1; `db/schema.migrate-job-notify.sql`, mirrored in
+  `db/schema.sql`). Read in `GET /api/auth/me` (like `plan`, deliberately not in `getSessionUser`, which runs on
   every request) and written by `POST /api/auth/notifications`. The Account page has the switch. Before the
   migration has run the column is missing: the reader treats that as "on", the writer answers `503`, and the
   switch shows the error instead of silently flipping back.

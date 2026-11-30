@@ -10,10 +10,10 @@ CREATE TABLE IF NOT EXISTS users (
   credits       INTEGER NOT NULL DEFAULT 5,
   -- 邮箱验证:1 = 已验证(新代码注册时显式写 0,验证链接消费后置 1)
   email_verified INTEGER NOT NULL DEFAULT 1,
-  -- 任务结束邮件通知开关(见 schema.migrate-job-notify.sql):1 = 发,0 = 不发。
+  -- 任务结束邮件通知开关(见 db/schema.migrate-job-notify.sql):1 = 发,0 = 不发。
   -- 只对「跑得久」的任务发,阈值见 src/lib/email.ts 的 JOB_DONE_MIN_SECONDS。
   notify_job_done INTEGER NOT NULL DEFAULT 1,
-  -- 最近活跃时间(UTC);登录后只看不生成也能算进 DAU/流失,见 schema.migrate-analytics.sql
+  -- 最近活跃时间(UTC);登录后只看不生成也能算进 DAU/流失,见 db/schema.migrate-analytics.sql
   last_active_at TEXT,
   created_at    TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS projects (
   published_version INTEGER NOT NULL DEFAULT 0,
   -- 发布时刻(UTC):published_version 只记结果、不记时间,大盘的每日发布数用它
   published_at    TEXT,
-  -- 首页精选(见 schema.migrate-showcase.sql):只有已发布项目能上首页;
+  -- 首页精选(见 db/schema.migrate-showcase.sql):只有已发布项目能上首页;
   -- featured_tags 是逗号分隔的展示标签(最多 5 个),featured_at 用于首页排序
   featured        INTEGER NOT NULL DEFAULT 0,
   featured_tags   TEXT NOT NULL DEFAULT '',
@@ -103,15 +103,15 @@ CREATE TABLE IF NOT EXISTS jobs (
   agent_log      TEXT,                      -- agent 里程碑日志(关键节点/告警);完整过程只写 Cloud Run stdout
   error          TEXT,
   result_version INTEGER,
-  model_config_id TEXT NOT NULL DEFAULT '',  -- 派发时使用的后台模型配置快照(见 schema.migrate-model-config.sql)
-  channel        TEXT NOT NULL DEFAULT '',  -- '' | free | vip(见 schema.migrate-model-channel.sql)
-  checkpoint_key TEXT,                      -- R2 断点快照键 cp/<projectId>/<jobId>.json(见 schema.migrate-checkpoint.sql)
+  model_config_id TEXT NOT NULL DEFAULT '',  -- 派发时使用的后台模型配置快照(见 db/schema.migrate-model-config.sql)
+  channel        TEXT NOT NULL DEFAULT '',  -- '' | free | vip(见 db/schema.migrate-model-channel.sql)
+  checkpoint_key TEXT,                      -- R2 断点快照键 cp/<projectId>/<jobId>.json(见 db/schema.migrate-checkpoint.sql)
   checkpoint_files INTEGER,                 -- 快照里的源码文件数
   checkpoint_bytes INTEGER,                 -- 快照字节数
   checkpoint_at  TEXT,                      -- 最后一次快照时间(cron 清理 7 天前的快照)
   started_at     TEXT,
   -- 最近一次派发时间:建单与人门续跑各写一次;总龄上限按它算,不把等用户作答的时间计进去
-  -- (见 schema.migrate-dispatched-at.sql)。created_at 保持任务创建时间不动(看板统计/事件审计用它)。
+  -- (见 db/schema.migrate-dispatched-at.sql)。created_at 保持任务创建时间不动(看板统计/事件审计用它)。
   dispatched_at  TEXT,
   updated_at     TEXT NOT NULL DEFAULT (datetime('now')),
   created_at     TEXT NOT NULL DEFAULT (datetime('now'))
@@ -129,7 +129,7 @@ CREATE TABLE IF NOT EXISTS job_messages (
   created_at   TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- 模型配置(与 schema.migrate-model-config.sql 同内容):后台可增删启停的运行时配置,
+-- 模型配置(与 db/schema.migrate-model-config.sql 同内容):后台可增删启停的运行时配置,
 -- 每个 channel 最多一条 enabled = 1;表为空时 agent 回落 Cloud Run env 默认模型。
 CREATE TABLE IF NOT EXISTS model_configs (
   id                 TEXT PRIMARY KEY,
@@ -161,7 +161,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_model_configs_active
   ON model_configs(channel) WHERE enabled = 1;
 
 -- 全局编排流水线(teamai workflow 子集,见 docs/FORGE2.md §17.9)。
--- 与模型配置解耦:全平台一份,pipeline_json 为空 = 用 agent 内置默认编排。与 schema.migrate-pipeline.sql 同内容。
+-- 与模型配置解耦:全平台一份,pipeline_json 为空 = 用 agent 内置默认编排。与 db/schema.migrate-pipeline.sql 同内容。
 CREATE TABLE IF NOT EXISTS platform_pipeline (
   id            TEXT PRIMARY KEY,
   pipeline_json TEXT NOT NULL DEFAULT '',
@@ -169,7 +169,7 @@ CREATE TABLE IF NOT EXISTS platform_pipeline (
 );
 INSERT OR IGNORE INTO platform_pipeline (id, pipeline_json) VALUES ('global', '');
 
--- 计费与用量(与 schema.migrate-billing.sql 同内容:新库跑本文件,已有库跑那个增量文件)。
+-- 计费与用量(与 db/schema.migrate-billing.sql 同内容:新库跑本文件,已有库跑那个增量文件)。
 -- job_usage:每个任务的真实 token 用量与成本(agent 上报;成功/失败/取消都要记,它们都烧钱);
 -- credit_ledger:积分只追加账本,余额以 users.credits 为准;orders:充值订单(接 MoR 时启用)。
 CREATE TABLE IF NOT EXISTS job_usage (
@@ -266,7 +266,7 @@ CREATE TABLE IF NOT EXISTS site_data (
   created_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- 用户大盘埋点(与 schema.migrate-analytics.sql 同内容;已有库跑那个增量文件,新库跑本文件)。
+-- 用户大盘埋点(与 db/schema.migrate-analytics.sql 同内容;已有库跑那个增量文件,新库跑本文件)。
 --   user_daily_active:按天去重的活跃表,DAU/WAU/MAU 与留存从它算,避免扫全量 session;
 --   user_events:关键行为流水(注册验证/建项目/建任务/发布/结账/支付/订阅),不是全量请求日志。
 -- day 是 UTC+8 的 'YYYY-MM-DD',由 Worker 侧生成。
@@ -320,7 +320,7 @@ CREATE INDEX IF NOT EXISTS idx_user_events_created ON user_events(created_at);
 -- 自定义域名(2026-11-29,Cloudflare for SaaS):每个已绑定到项目的 hostname 一行。
 -- hostname 是 Worker 按 Host 头查表的键(见 src/lib/domains.ts),所以必须全局 UNIQUE;
 -- Cloudflare 的 custom hostname 对象镜像在 cf_* 列,status / ssl_status 只从 API 刷新,不信任客户端传值。
--- 已存在的库跑 schema.migrate-domains.sql;这里给全新库建同样的表与索引。
+-- 已存在的库跑 db/schema.migrate-domains.sql;这里给全新库建同样的表与索引。
 CREATE TABLE IF NOT EXISTS project_domains (
   id               TEXT PRIMARY KEY,
   project_id       TEXT NOT NULL,

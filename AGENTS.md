@@ -84,7 +84,7 @@ npm run agent:deploy:prod                                       #    only needed
 
 ## 3. Data layer / schema
 
-- Schema changes on an existing database use **incremental migrations** `schema.migrate-*.sql`; running `schema.sql` directly on an existing DB reports `no such column`. `schema.sql` is for brand-new databases only. Staging equivalents: `db:init:staging` / `db:migrate:google:staging`.
+- Schema changes on an existing database use **incremental migrations** `db/schema.migrate-*.sql`; running `db/schema.sql` directly on an existing DB reports `no such column`. `db/schema.sql` is for brand-new databases only. Staging equivalents: `db:init:staging` / `db:migrate:google:staging`.
 - Prefix `wrangler d1 execute --remote --file=…` with `yes |`, otherwise it hangs on the interactive confirmation.
 - **Deployed Durable Object class names and migration tags are immutable once deployed** — renaming either demands wiping the database. DO data is invisible in the Cloudflare dashboard; the platform's own SQL console is the only entry point.
 

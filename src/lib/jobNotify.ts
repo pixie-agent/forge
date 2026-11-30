@@ -72,7 +72,7 @@ export async function notifyJobDone(env: Env, jobId: string, ctx?: WaitUntil): P
 }
 
 async function notifyJobDoneInner(env: Env, jobId: string): Promise<void> {
-  // 没跑 schema.migrate-job-notify.sql 时 u.notify_job_done 列不存在,整条查询会报
+  // 没跑 db/schema.migrate-job-notify.sql 时 u.notify_job_done 列不存在,整条查询会报
   // no such column —— 这时退回不带偏好列的查询,当作开启(与迁移前行为一致:没有开关,直接发)。
   const row = await queryRow(env, jobId, true).catch((err) => {
     if (!/no such column/i.test(err instanceof Error ? err.message : String(err))) throw err

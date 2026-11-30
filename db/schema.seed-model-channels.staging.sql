@@ -6,7 +6,7 @@
 -- 密钥按 api_key_env 选择执行体上的 Secret 变量名(表里不存密钥值):
 --   - VIP 执行体 forge-agent-staging     → LLM_API_KEY_GLM(Secret llm-api-key-staging)
 --   - 免费执行体 forge-agent-free-staging → LLM_API_KEY_MINIMAX / LLM_API_KEY_GLM
--- 生产用 schema.seed-model-channels.sql(VIP = DeepSeek)。
+-- 生产用 db/schema.seed-model-channels.sql(VIP = DeepSeek)。
 --
 -- 幂等:固定 id + INSERT OR IGNORE;该通道已有 enabled = 1 时本次插入被忽略。
 

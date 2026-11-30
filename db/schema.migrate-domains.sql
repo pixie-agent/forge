@@ -1,5 +1,5 @@
 -- Custom domains for user projects (2026-11-29), Cloudflare for SaaS.
--- Run this file on an existing database; brand-new databases get the same table from schema.sql (see AGENTS.md §3).
+-- Run this file on an existing database; brand-new databases get the same table from db/schema.sql (see AGENTS.md §3).
 --   staging:    npm run db:migrate:domains:staging
 --   production: npm run db:migrate:domains:remote
 --

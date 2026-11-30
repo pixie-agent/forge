@@ -1,5 +1,5 @@
 /**
- * 模型配置:后台可增删启停的数据化配置(见 schema.migrate-model-config.sql)。
+ * 模型配置:后台可增删启停的数据化配置(见 db/schema.migrate-model-config.sql)。
  *
  * 设计要点:
  *  - 同一 channel 只有一条 enabled = 1 的配置生效;表为空/查询失败时**回落 Cloud Run env**,

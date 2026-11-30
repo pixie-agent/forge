@@ -49,18 +49,18 @@ Copy the returned D1 and KV IDs into `wrangler.jsonc`. Keep production and stagi
 
 Set `PUBLIC_BASE_URL` to the final Worker URL or custom domain and set `AGENT_URL` after deploying the Agent. Custom-domain routes are optional; when adding `routes`, keep `workers_dev: true` if the workers.dev URL must remain available, and override routes explicitly in staging.
 
-Initialize only a new database with `schema.sql`:
+Initialize only a new database with `db/schema.sql`:
 
 ```bash
-yes | npx wrangler d1 execute DB --remote --file=schema.sql
-yes | npx wrangler d1 execute DB --remote --env staging --file=schema.sql
+yes | npx wrangler d1 execute DB --remote --file=db/schema.sql
+yes | npx wrangler d1 execute DB --remote --env staging --file=db/schema.sql
 ```
 
-For an existing database, use the required incremental `schema.migrate-*.sql` files instead. Never run `schema.sql` as an upgrade procedure. The orchestration feature in particular needs `schema.migrate-pipeline.sql` (creates the `platform_pipeline` table behind `/admin/pipeline`):
+For an existing database, use the required incremental `db/schema.migrate-*.sql` files instead. Never run `db/schema.sql` as an upgrade procedure. The orchestration feature in particular needs `db/schema.migrate-pipeline.sql` (creates the `platform_pipeline` table behind `/admin/pipeline`):
 
 ```bash
-yes | npx wrangler d1 execute DB --remote --file=schema.migrate-pipeline.sql
-yes | npx wrangler d1 execute DB --remote --env staging --file=schema.migrate-pipeline.sql
+yes | npx wrangler d1 execute DB --remote --file=db/schema.migrate-pipeline.sql
+yes | npx wrangler d1 execute DB --remote --env staging --file=db/schema.migrate-pipeline.sql
 ```
 
 The `PROMPTS` R2 bucket hosts the prompt tree, named-agent registry, and MCP config (`promptset.zip`, `agentset.json`, `mcpset.json`); create it even if you do not plan to customize those yet, since the Worker resolves `env.PROMPTS` at runtime.

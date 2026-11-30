@@ -54,7 +54,7 @@ agent/                  Cloud Run agent
 agent/template/         React template copied into generated apps
 scripts/                Deploy guards and operations scripts
 docs/                   Architecture, connectors and self-hosting docs
-schema*.sql             Fresh-database schema and incremental migrations
+db/                     Fresh-database schema, incremental migrations and seeds
 wrangler.jsonc          Maintainer environment configuration
 wrangler.example.jsonc  Self-hosting configuration template
 ```
