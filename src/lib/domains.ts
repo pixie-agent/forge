@@ -6,7 +6,7 @@
  */
 
 import type { Env } from '../types'
-import { CF_ERR, getCustomHostname, SaasError, type SaaSRow } from './saas'
+import { CF_ERR, getCustomHostname, patchCustomHostname, SaasError, type CfHostnameSnapshot, type SaaSRow } from './saas'
 
 /** Host 头规范化:小写、去端口、去末尾点 */
 export function hostFromHeader(host: string): string {
@@ -42,6 +42,24 @@ function isGone(err: unknown): boolean {
   return err instanceof SaasError && err.cfCode === CF_ERR.NOT_FOUND
 }
 
+async function writeSnapshot(env: Env, row: SaaSRow, snap: CfHostnameSnapshot): Promise<SaaSRow> {
+  const verification = {
+    ownership_verification: snap.ownership_verification,
+    ownership_verification_http: snap.ownership_verification_http,
+    ssl: snap.ssl,
+  }
+  const verification_json = JSON.stringify(verification)
+  const status = snap.status
+  const ssl_status = snap.ssl?.status ?? 'pending'
+  if (status !== row.status || ssl_status !== row.ssl_status || verification_json !== row.verification_json) {
+    await env.DB
+      .prepare("UPDATE project_domains SET status = ?, ssl_status = ?, verification_json = ?, updated_at = datetime('now') WHERE id = ?")
+      .bind(status, ssl_status, verification_json, row.id)
+      .run()
+  }
+  return { ...row, status, ssl_status, verification_json }
+}
+
 /**
  * 从 Cloudflare 刷新一行域名的状态(ownership + ssl),把最新的验证记录写回 verification_json。
  * 列出域名时对未就绪的行调用;Cloudflare 侧已不存在时本地标记 deleted 并返回。
@@ -59,19 +77,24 @@ export async function refreshDomain(env: Env, row: SaaSRow): Promise<SaaSRow> {
     }
     throw err
   }
-  const verification = {
-    ownership_verification: snap.ownership_verification,
-    ownership_verification_http: snap.ownership_verification_http,
-    ssl: snap.ssl,
+  return writeSnapshot(env, row, snap)
+}
+
+/**
+ * 强制 Cloudflare 立即重新验证一行域名(PATCH custom hostname 后再写回)。
+ * 用于用户点击「刷新状态」;已稳定的域名在路由层直接跳过。
+ */
+export async function recheckDomain(env: Env, row: SaaSRow): Promise<SaaSRow> {
+  if (!env.CF_SAAS_TOKEN || !env.CF_SAAS_ZONE_ID || !row.cf_id) return row
+  let snap
+  try {
+    snap = await patchCustomHostname(env.CF_SAAS_TOKEN, env.CF_SAAS_ZONE_ID, row.cf_id, row.hostname)
+  } catch (err) {
+    if (isGone(err)) {
+      await env.DB.prepare("UPDATE project_domains SET status = 'deleted', updated_at = datetime('now') WHERE id = ?").bind(row.id).run()
+      return { ...row, status: 'deleted' }
+    }
+    throw err
   }
-  const verification_json = JSON.stringify(verification)
-  const status = snap.status
-  const ssl_status = snap.ssl?.status ?? 'pending'
-  if (status !== row.status || ssl_status !== row.ssl_status || verification_json !== row.verification_json) {
-    await env.DB
-      .prepare("UPDATE project_domains SET status = ?, ssl_status = ?, verification_json = ?, updated_at = datetime('now') WHERE id = ?")
-      .bind(status, ssl_status, verification_json, row.id)
-      .run()
-  }
-  return { ...row, status, ssl_status, verification_json }
+  return writeSnapshot(env, row, snap)
 }
