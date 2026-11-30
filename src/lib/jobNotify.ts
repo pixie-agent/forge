@@ -16,6 +16,7 @@
 
 import type { Env } from '../types'
 import { JOB_DONE_MIN_SECONDS, sendJobDoneEmail, type JobDoneNotice } from './email'
+import { logEvent } from './events'
 import { langOfPayload } from './i18n'
 import type { NotifyStatus } from './messages/notify'
 
@@ -23,6 +24,7 @@ interface NotifyRow {
   email: string
   /** 列来自增量迁移;查询里用 COALESCE 兜底,没跑迁移时为 NULL → 当作开启 */
   notify_job_done: number | null
+  user_id: string
   project_id: string
   project_name: string
   payload: string | null
@@ -108,7 +110,20 @@ async function notifyJobDoneInner(env: Env, jobId: string): Promise<void> {
     reason: status === 'failed' ? (row.error ?? '') : undefined,
     elapsedSec: elapsed,
   }
-  await sendJobDoneEmail(env, row.email, notice)
+  // 发送结果落一条埋点:Worker 日志在 waitUntil 里不一定看得到,运营要能回答「这封到底发没发、为什么没发」。
+  // 用户关了通知 / 任务太短是正常的不发送,不记。logEvent 自己吞错,不会影响发信。
+  try {
+    await sendJobDoneEmail(env, row.email, notice)
+    await logEvent(env.DB, row.user_id, 'job_notify', { jobId, status, ok: true, elapsedSec: elapsed })
+  } catch (err) {
+    await logEvent(env.DB, row.user_id, 'job_notify', {
+      jobId,
+      status,
+      ok: false,
+      error: String(err instanceof Error ? err.message : err).slice(0, 300),
+    })
+    throw err
+  }
 }
 
 function queryRow(env: Env, jobId: string, withPreference: boolean): Promise<NotifyRow | null> {
@@ -116,6 +131,7 @@ function queryRow(env: Env, jobId: string, withPreference: boolean): Promise<Not
     .prepare(
       `SELECT u.email,
          ${withPreference ? 'COALESCE(u.notify_job_done, 1)' : '1'} AS notify_job_done,
+         u.id AS user_id,
          p.id AS project_id, p.name AS project_name,
          j.payload, j.status, j.error,
          CAST((julianday(j.updated_at) - julianday(COALESCE(j.dispatched_at, j.created_at))) * 86400 AS INTEGER) AS elapsed

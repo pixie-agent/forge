@@ -1854,6 +1854,14 @@ keep the workspace open (polling / SSE). A job that reaches a terminal state now
 - **HTML safety.** Project name (user input), prompt (user text) and reason (agent / sweep message) are escaped
   on the HTML path; the subject and the `text` alternative stay raw. `notify.ts` is covered by a render
   self-check over 12 language codes × 3 statuses (placeholders, escaping, tag balance, fallback to `en`).
+- **Observability.** Each attempt writes a `job_notify` row to `user_events` with `{ jobId, status, ok,
+  elapsedSec }`, or `ok: false` plus a truncated `error`. `waitUntil` work is easy to miss in `wrangler tail`,
+  so the event table — not the log — is the answer to "did this email go out, and if not, why". Opted-out and
+  too-short jobs are a normal non-send and write nothing.
 
-Not verified end-to-end on staging yet: the migration, a real long job, and the switch UI all need a staging
-run before release.
+Verified on staging (2026-11-30): migration applied (`notify_job_done INTEGER DEFAULT 1`); `/api/auth/me`
+carries the flag; the opt-out / opt-in round trip persists; a 10-minute job cancelled → `ok: true`;
+`respond` → `lostContext` → failed → `ok: true`; opted out → no event; 30-second job → no event; a second
+cancel on a settled job → `409`, no second event. **Not yet exercised on staging:** the `succeeded` path
+(commit callback needs the agent secret) and the Account-page switch UI in a browser — the former shares
+`notifyJobDone` with the two verified paths and sits behind the existing `changes = 1` guard in `commitJob`.
