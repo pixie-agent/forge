@@ -23,6 +23,7 @@ const ERROR_KEYS: Record<string, DictKey> = {
   'domain.duplicate': 'domain.err.duplicate',
   'domain.tooLong': 'domain.err.tooLong',
   'domain.planRequired': 'domain.err.planRequired',
+  'err.tooFrequent': 'err.tooFrequent',
 }
 
 /** Cloudflare 的 ssl.status → 词条键 */
@@ -40,29 +41,83 @@ const STATUS_KEYS: Record<string, DictKey> = {
   deleted: 'domain.status.deleted',
 }
 
-function CopyBox({ label, record }: { label: string; record: DnsRecord }) {
+/**
+ * DNS 服务商「自动补域名」时,用户在 Host / Name 栏该填的相对前缀。
+ *
+ * 要去掉的是用户所在 DNS 区域(zone)的后缀,而不是 hostname 本身。hostname 只有两级
+ * (example.com)时它就是 zone;更深的 hostname(www.example.com)的 zone 是它的父域。
+ *   ('www.example.com', 'example.com')                              → 'www'
+ *   ('shop.www.example.com', 'example.com')                         → 'shop.www'
+ *   ('_cf-custom-hostname.test003.1forgen.store', 'test003.1forgen.store') → '_cf-custom-hostname.test003'
+ *   ('test003.1forgen.store', 'test003.1forgen.store')               → 'test003'
+ * 记录名既不等于 hostname、也不以 `.zone` 结尾时不猜,返回 null(该行不显示前缀)。
+ *
+ * 已知局限:三级及更深的 hostname 这里按「zone = 父域」处理。若用户把 test003.1forgen.store
+ * 本身当作独立 zone(而不是在 1forgen.store 下加记录),前缀应是其完整名称 —— 这种情况很少见,
+ * 且面板的提示文案会告诉用户如何识别(记录列表里域名出现两次)。
+ */
+export function dnsPrefix(recordName: string, hostname: string): string | null {
+  const zone = dnsZone(hostname)
+  if (!zone) return null
+  const suffix = '.' + zone
+  if (recordName !== hostname && !recordName.endsWith(suffix)) return null
+  const prefix = recordName.slice(0, -suffix.length)
+  // 空串(记录名恰为 `.zone`)不展示
+  return prefix || null
+}
+
+/**
+ * 用户正在编辑的 DNS 区域:自动补域名型的服务商把记录名后面补上的就是它。
+ * 两级 hostname(example.com)自己就是 zone;更深的取父域。与 dnsPrefix 去掉的后缀是同一个值,
+ * 提示文案里「域名出现两次」的例子也要用它(例:test003.1forgen.store.1forgen.store)。
+ */
+export function dnsZone(hostname: string): string | null {
+  if (!hostname) return null
+  const labels = hostname.split('.')
+  return labels.length > 2 ? labels.slice(1).join('.') : hostname
+}
+
+function CopyBox({ label, record, hostname }: { label: string; record: DnsRecord; hostname: string }) {
   const t = useT()
   const [copied, setCopied] = useState(false)
-  const text = `${record.type} ${record.name} ${record.value}`
-  const copy = async () => {
+  const [prefixCopied, setPrefixCopied] = useState(false)
+  const prefix = dnsPrefix(record.name, hostname)
+  const copy = async (text: string, set: (v: boolean) => void) => {
     try {
-      await navigator.clipboard.writeText(record.value)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1500)
+      await navigator.clipboard.writeText(text)
+      set(true)
+      setTimeout(() => set(false), 1500)
     } catch {
       /* clipboard unavailable */
     }
   }
   return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-      <span className="w-10 font-mono text-gray-500">{record.type}</span>
-      <span className="font-mono text-gray-300">{record.name}</span>
-      <span className="text-gray-600">→</span>
-      <code className="rounded bg-gray-950 px-1.5 py-0.5 font-mono text-indigo-300">{record.value}</code>
-      <button onClick={copy} className="rounded border border-gray-700 px-1.5 py-0.5 text-gray-400 hover:bg-gray-800 hover:text-gray-200">
-        {copied ? t('domain.copied') : t('domain.copy')}
-      </button>
-      <span className="sr-only">{label}</span>
+    <div className="flex flex-col gap-1 text-xs">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="w-10 font-mono text-gray-500">{record.type}</span>
+        <code className="font-mono text-gray-300">{record.name}</code>
+        <span className="text-gray-600">→</span>
+        <code className="rounded bg-gray-950 px-1.5 py-0.5 font-mono text-indigo-300">{record.value}</code>
+        <button
+          onClick={() => copy(record.value, setCopied)}
+          className="rounded border border-gray-700 px-1.5 py-0.5 text-gray-400 hover:bg-gray-800 hover:text-gray-200"
+        >
+          {copied ? t('domain.copied') : t('domain.copy')}
+        </button>
+        <span className="sr-only">{label}</span>
+      </div>
+      {prefix !== null && (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-12">
+          <span className="text-[11px] text-gray-500">{t('domain.dns.prefix')}:</span>
+          <code className="font-mono text-gray-400">{prefix}</code>
+          <button
+            onClick={() => copy(prefix, setPrefixCopied)}
+            className="rounded border border-gray-700 px-1.5 py-0 text-[10px] text-gray-400 hover:bg-gray-800 hover:text-gray-200"
+          >
+            {prefixCopied ? t('domain.copied') : t('domain.copyPrefix')}
+          </button>
+        </div>
+      )}
     </div>
   )
 }
@@ -79,6 +134,7 @@ export default function DomainPanel({ projectId, published, onNotice }: { projec
   const [loaded, setLoaded] = useState(false)
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
+  const [refreshing, setRefreshing] = useState<Set<string>>(new Set())
 
   const load = useCallback(async () => {
     try {
@@ -131,6 +187,33 @@ export default function DomainPanel({ projectId, published, onNotice }: { projec
       onNotice(t('domain.removed'), 'ok')
     } catch (err) {
       onNotice((err as Error).message, 'err')
+    }
+  }
+
+  /**
+   * 「刷新状态」:让服务端 PATCH custom hostname,Cloudflare 会立即重新校验
+   * (自然重试的退避最长会到 4 小时)。按钮只在请求进行中禁用;点击频率由服务端限制
+   * (每个域名 10 秒一次,超了返回 err.tooFrequent),这里不另做客户端计时 ——
+   * 否则冷却到期时没有重渲染,按钮会一直停在禁用态。
+   */
+  async function refreshOne(d: Domain) {
+    if (refreshing.has(d.id)) return
+    setRefreshing((prev) => new Set(prev).add(d.id))
+    try {
+      const { domain } = await api<{ domain: Domain }>(
+        `/api/projects/${projectId}/domains/${encodeURIComponent(d.id)}/refresh`,
+        { method: 'POST' },
+      )
+      setDomains((prev) => prev.map((x) => (x.id === d.id ? domain : x)))
+    } catch (err) {
+      const code = (err as Error & { code?: string }).code
+      onNotice(t(code && ERROR_KEYS[code] ? ERROR_KEYS[code] : 'domain.err.refreshFailed'), 'err')
+    } finally {
+      setRefreshing((prev) => {
+        const next = new Set(prev)
+        next.delete(d.id)
+        return next
+      })
     }
   }
 
@@ -197,6 +280,7 @@ export default function DomainPanel({ projectId, published, onNotice }: { projec
             const ready = d.ready
             const sslText = t(SSL_KEYS[d.sslStatus] ?? 'domain.ssl.pending')
             const statusText = t(STATUS_KEYS[d.status] ?? 'domain.status.pending')
+            const refreshingThis = refreshing.has(d.id)
             return (
               <li key={d.hostname} className="rounded-lg border border-gray-800 bg-gray-900/60 p-3">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -206,25 +290,45 @@ export default function DomainPanel({ projectId, published, onNotice }: { projec
                     {statusText}
                   </span>
                   <span className="text-xs text-gray-400">{sslText}</span>
-                  <button onClick={() => void load()} className="ml-auto rounded border border-gray-700 px-2 py-0.5 text-xs text-gray-400 hover:bg-gray-800 hover:text-gray-200">
-                    {t('domain.refresh')}
+                  <button
+                    onClick={() => void refreshOne(d)}
+                    disabled={refreshingThis}
+                    className="ml-auto rounded border border-gray-700 px-2 py-0.5 text-xs text-gray-400 hover:bg-gray-800 hover:text-gray-200 disabled:opacity-40"
+                  >
+                    {refreshingThis ? t('domain.refreshing') : t('domain.refresh')}
                   </button>
                   <button onClick={() => void remove(d)} className="rounded border border-red-500/30 px-2 py-0.5 text-xs text-red-300 hover:bg-red-500/10">
                     {t('domain.remove')}
                   </button>
                 </div>
 
+                {!ready && <p className="text-[11px] leading-relaxed text-gray-500">{t('domain.status.pendingHint')}</p>}
+
                 {!ready && (
                   <div className="mt-3 flex flex-col gap-2 border-t border-gray-800 pt-3">
                     <p className="text-xs font-medium text-gray-300">{t('domain.dns.title')}</p>
-                    <CopyBox label={t('domain.dns.cname')} record={{ type: 'CNAME', name: d.hostname, value: d.cnameTarget }} />
-                    <p className="mt-1 text-[11px] leading-relaxed text-gray-500">{t('domain.dns.hostHint')}</p>
+                    {/* 每行是「类型 名称 → 记录值」:这里说明名称对应 Host / Name 栏,值对应 Value / Target 栏 */}
+                    <p className="flex flex-wrap items-center gap-x-2 pl-10 text-[11px] text-gray-500">
+                      <span>{t('domain.dns.hostLabel')}</span>
+                      <span aria-hidden="true">→</span>
+                      <span>{t('domain.dns.valueLabel')}</span>
+                    </p>
+                    <CopyBox label={t('domain.dns.cname')} record={{ type: 'CNAME', name: d.hostname, value: d.cnameTarget }} hostname={d.hostname} />
+                    <p className="text-[11px] leading-relaxed text-gray-500">
+                      {t('domain.dns.hostHint')}
+                      <br />
+                      {t('domain.dns.hostHintMistake', {
+                        hostname: d.hostname,
+                        zone: dnsZone(d.hostname) ?? d.hostname,
+                        prefix: dnsPrefix(d.hostname, d.hostname) ?? '',
+                      })}
+                    </p>
                     <p className="mt-1 text-xs text-gray-400">{t('domain.dns.verify')}</p>
                     {d.ownership.map((r, i) => (
-                      <CopyBox key={`o${i}`} label={t('domain.dns.verify')} record={r} />
+                      <CopyBox key={`o${i}`} label={t('domain.dns.verify')} record={r} hostname={d.hostname} />
                     ))}
                     {d.ssl.map((r, i) => (
-                      <CopyBox key={`s${i}`} label={t('domain.dns.verify')} record={r} />
+                      <CopyBox key={`s${i}`} label={t('domain.dns.verify')} record={r} hostname={d.hostname} />
                     ))}
                     {d.ownershipHttp && (
                       <p className="text-[11px] leading-relaxed text-gray-600">

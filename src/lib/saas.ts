@@ -116,6 +116,15 @@ export async function getCustomHostname(token: string, zoneId: string, cfId: str
   return snapshot(r)
 }
 
+/** 触发 Cloudflare 立即重新验证 custom hostname(与创建时参数相同) */
+export async function patchCustomHostname(token: string, zoneId: string, cfId: string, hostname: string): Promise<CfHostnameSnapshot> {
+  const r = await cfFetch<CfCustomHostname>(token, `/zones/${zoneId}/custom_hostnames/${cfId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ hostname, ssl: { method: 'txt', type: 'dv', settings: { min_tls_version: '1.2' } } }),
+  })
+  return snapshot(r)
+}
+
 /** 删除 custom hostname(用户解绑时调用) */
 export async function deleteCustomHostname(token: string, zoneId: string, cfId: string): Promise<void> {
   await cfFetch<unknown>(token, `/zones/${zoneId}/custom_hostnames/${cfId}`, { method: 'DELETE' })
