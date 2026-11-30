@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import type { Env } from '../types'
-import { commitJob, failJobWith } from '../lib/commit'
+import { commitJob, failJobWith, markJobFailed } from '../lib/commit'
 import { putCheckpoint, putResume, putWaiting } from '../lib/checkpoints'
 import type { ResumeContext } from '../lib/agent'
 import { gcpCostUsd, llmCostUsd, type ModelPrice } from '../lib/pricing'
@@ -171,12 +171,15 @@ app.post('/jobs/:id/wait', async (c) => {
     await putResume(c.env, job.project_id, id, resume as ResumeContext)
     await putWaiting(c.env, job.project_id, id, { question, options, kind })
   } catch (err) {
-    // R2 写失败:置回失败,别让任务卡在「等确认却拿不到上下文」(用户作答时会报 lostContext)
-    await c.env.DB
-      .prepare(`UPDATE jobs SET status = 'failed', error = ? WHERE id = ? AND status = 'waiting_human'`)
-      .bind(`等待确认上下文写入失败:${err instanceof Error ? err.message : String(err)}`, id)
-      .run()
-      .catch(() => {})
+    // R2 写失败:置回失败,别让任务卡在「等确认却拿不到上下文」(用户作答时会报 lostContext)。
+    // 走 markJobFailed 而不是裸 UPDATE:退还冻结积分、清消息队列、记事件、发结束邮件都由它统一处理
+    // (markJobFailed 的状态守卫包含 waiting_human,语义与之前的裸 UPDATE 一致)。
+    await markJobFailed(
+      c.env,
+      id,
+      `等待确认上下文写入失败:${err instanceof Error ? err.message : String(err)}`,
+      c.executionCtx
+    ).catch(() => {})
     return c.json({ error: '写入恢复上下文失败' }, 500)
   }
   return c.json({ ok: true, paused: true })
@@ -336,7 +339,7 @@ async function configPrice(db: D1Database, configId: string): Promise<ModelPrice
 app.post('/jobs/:id/commit', async (c) => {
   const body = await c.req.json<Record<string, unknown>>().catch(() => ({}) as Record<string, unknown>)
   try {
-    const result = await commitJob(c.env, c.req.param('id'), body)
+    const result = await commitJob(c.env, c.req.param('id'), body, c.executionCtx)
     return c.json(result)
   } catch (err) {
     return c.json({ error: err instanceof Error ? err.message : '提交失败' }, 400)
@@ -346,7 +349,7 @@ app.post('/jobs/:id/commit', async (c) => {
 app.post('/jobs/:id/fail', async (c) => {
   const body = await c.req.json<{ error?: string }>().catch(() => ({}) as { error?: string })
   // agent 侧已经按界面语言写过错误文案;这里没带就留空,由 failJobWith 按任务语言兜底
-  await failJobWith(c.env, c.req.param('id'), String(body.error ?? ''))
+  await failJobWith(c.env, c.req.param('id'), String(body.error ?? ''), c.executionCtx)
   return c.json({ ok: true })
 })
 

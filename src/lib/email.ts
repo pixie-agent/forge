@@ -3,6 +3,7 @@ import { newToken } from './auth'
 import { grant, interpolate, srv, type Lang } from './i18n'
 import { planGrant } from './messages/grant'
 import { findPlan } from './plans'
+import { notifyHtml, notifySubject, notifyText, type NotifyStatus } from './messages/notify'
 
 const encoder = new TextEncoder()
 
@@ -37,6 +38,7 @@ async function sendEmail(env: Env, to: string, subject: string, text: string, ht
   if (!env.RESEND_API_KEY) throw new Error('RESEND_API_KEY 未配置')
   if (!env.EMAIL_FROM) throw new Error('EMAIL_FROM 未配置')
   const from = env.EMAIL_FROM
+  const senderName = env.ENVIRONMENT === 'staging' ? 'Forge Staging' : 'Forge'
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: {
@@ -44,7 +46,7 @@ async function sendEmail(env: Env, to: string, subject: string, text: string, ht
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      from: `${env.ENVIRONMENT === 'staging' ? 'Forge Staging' : 'Forge'} <${from}>`,
+      from: `${senderName} <${from}>`,
       to: [to],
       subject,
       text,
@@ -173,4 +175,58 @@ export async function sendPlanGrantEmails(
     }
   }
   return { sent, failed }
+}
+
+/**
+ * 任务结束通知。
+ *
+ * 生成动辄十几分钟,用户切走之后只能靠轮询/SSE 守着页面。任务落定时发一封邮件把人叫回来。
+ *  - **只对跑得久的任务发**:几秒钟就结束的小改动不值得打扰,阈值 JOB_DONE_MIN_SECONDS;
+ *  - 语言用任务 payload 里**发起时的 lang**(回调是 agent / cron 触发的,不知道用户此刻用什么语言),
+ *    文案见 src/lib/messages/notify.ts;
+ *  - 失败绝不影响落定本身:调用方只统计,不抛。邮件发不出去不该把一个已经成功的任务变成失败。
+ */
+/**
+ * 多久的任务才值得发邮件。这个阈值同时是 Resend 配额的闸门:免费档 100 封/天是**账户级共享**的,
+ * 通知邮件挤掉注册验证邮件就得不偿失。实测多文件生成 15–20 分钟、小改动也要几分钟,5 分钟
+ * 把通知限定在「用户真的会切走」的长任务上;任务与邮件 1:1,邮件量的上界就是长任务数。
+ * 用户量上来之后如果要再收紧,优先调这个值,不要给验证邮件加限流。
+ */
+export const JOB_DONE_MIN_SECONDS = 5 * 60
+
+export interface JobDoneNotice {
+  status: NotifyStatus
+  /** 任务发起时的语言 */
+  lang: string
+  /** 项目名(为空时文案层回落成「未命名项目」) */
+  projectName: string
+  /** 本次需求(原文,发送前截断) */
+  prompt: string
+  /** 打开项目的链接 */
+  link: string
+  /** 失败原因(仅 failed 用;其它状态忽略) */
+  reason?: string
+  /** 实际耗时(秒) */
+  elapsedSec: number
+}
+
+export async function sendJobDoneEmail(env: Env, to: string, n: JobDoneNotice): Promise<string> {
+  const prompt = n.prompt.replace(/\s+/g, ' ').trim().slice(0, 120)
+  const reason = (n.reason ?? '').replace(/\s+/g, ' ').trim().slice(0, 200)
+  // 向上取整:跑了 61 秒显示「1 分钟」而不是「0 分钟」;下限 1,避免出现「约 0 分钟」
+  const minutes = Math.max(1, Math.ceil(n.elapsedSec / 60))
+  const vars = {
+    name: n.projectName,
+    prompt,
+    link: n.link,
+    minutes,
+    reason,
+  }
+  return sendEmail(
+    env,
+    to,
+    notifySubject(n.lang, n.status, vars),
+    notifyText(n.lang, n.status, vars),
+    notifyHtml(n.lang, n.status, vars)
+  )
 }

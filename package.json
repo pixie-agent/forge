@@ -78,6 +78,8 @@
     "db:migrate:dispatched:staging": "yes | wrangler d1 execute DB --remote --env staging --file=schema.migrate-dispatched-at.sql",
     "db:migrate:domains:remote": "yes | wrangler d1 execute DB --remote --file=schema.migrate-domains.sql",
     "db:migrate:domains:staging": "yes | wrangler d1 execute DB --remote --env staging --file=schema.migrate-domains.sql",
+    "db:migrate:job-notify:remote": "yes | wrangler d1 execute DB --remote --file=schema.migrate-job-notify.sql",
+    "db:migrate:job-notify:staging": "yes | wrangler d1 execute DB --remote --env staging --file=schema.migrate-job-notify.sql",
     "creem:seed:test": "node scripts/creem-seed-products.mjs",
     "creem:seed:live": "CREEM_ENV=live node scripts/creem-seed-products.mjs",
     "preagent:deploy:prod": "node scripts/guard-prod-deploy.mjs",

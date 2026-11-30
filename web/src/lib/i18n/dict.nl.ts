@@ -106,6 +106,10 @@ export const nl: Record<DictKey, string> = {
   'account.tooShort': 'Het nieuwe wachtwoord moet minimaal 6 tekens hebben',
   'account.mismatch': 'De twee nieuwe wachtwoorden komen niet overeen',
   'account.sessionHint': 'Na het wijzigen van je wachtwoord wordt dit account op andere apparaten uitgelogd.',
+  'account.notifyTitle': 'E-mail me wanneer een taak klaar is',
+  'account.notifyHint':
+    'Genereren op de achtergrond duurt meestal meer dan tien minuten. Als dit aanstaat, krijg je een e-mail wanneer een taak is voltooid, mislukt of gestopt (alleen voor taken langer dan 5 minuten).',
+  'account.notifySaveFailed': 'Meldingsinstelling kon niet worden opgeslagen',
 
   // ---------- projectenlijst ----------
   'projects.title': 'Mijn projecten',

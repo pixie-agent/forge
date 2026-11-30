@@ -106,6 +106,10 @@ export const pt: Record<DictKey, string> = {
   'account.tooShort': 'A nova senha deve ter pelo menos 6 caracteres',
   'account.mismatch': 'As duas novas senhas não coincidem',
   'account.sessionHint': 'Depois de alterar a senha, esta conta será desconectada nos outros dispositivos.',
+  'account.notifyTitle': 'Avisar por e-mail quando uma tarefa terminar',
+  'account.notifyHint':
+    'A geração em segundo plano costuma levar mais de dez minutos. Quando ativado, você recebe um e-mail quando uma tarefa é concluída, falha ou é interrompida (apenas para tarefas com mais de 5 minutos).',
+  'account.notifySaveFailed': 'Não foi possível salvar a configuração de notificação',
 
   // ---------- projects ----------
   'projects.title': 'Meus projetos',

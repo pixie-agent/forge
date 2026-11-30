@@ -10,6 +10,9 @@ CREATE TABLE IF NOT EXISTS users (
   credits       INTEGER NOT NULL DEFAULT 5,
   -- 邮箱验证:1 = 已验证(新代码注册时显式写 0,验证链接消费后置 1)
   email_verified INTEGER NOT NULL DEFAULT 1,
+  -- 任务结束邮件通知开关(见 schema.migrate-job-notify.sql):1 = 发,0 = 不发。
+  -- 只对「跑得久」的任务发,阈值见 src/lib/email.ts 的 JOB_DONE_MIN_SECONDS。
+  notify_job_done INTEGER NOT NULL DEFAULT 1,
   -- 最近活跃时间(UTC);登录后只看不生成也能算进 DAU/流失,见 schema.migrate-analytics.sql
   last_active_at TEXT,
   created_at    TEXT NOT NULL DEFAULT (datetime('now'))

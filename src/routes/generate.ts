@@ -378,7 +378,7 @@ app.post('/:id/cancel', async (c) => {
     .first<{ id: string }>()
   if (!job) return c.json({ error: '当前没有正在执行的任务' }, 409)
 
-  if (!(await cancelJob(c.env, job.id))) return c.json({ error: '任务刚刚已结束,无需停止' }, 409)
+  if (!(await cancelJob(c.env, job.id, c.executionCtx))) return c.json({ error: '任务刚刚已结束,无需停止' }, 409)
   // 落一条 assistant 消息,让对话历史里"用户要求 → 已停止"是完整的一轮,而不是悬空的一句;
   // 这是锦上添花,写失败不该让"已经停下来了"变成 500。语言取请求体(见 lib/i18n.ts)。
   const body = await c.req.json<{ lang?: unknown }>().catch(() => ({}) as { lang?: unknown })
@@ -420,7 +420,7 @@ app.post('/:id/respond', async (c) => {
 
   const resume = await loadResume(c.env, project.id, job.id)
   if (!resume) {
-    await markJobFailed(c.env, job.id, srv(lang, 'respond.lostContext'))
+    await markJobFailed(c.env, job.id, srv(lang, 'respond.lostContext'), c.executionCtx)
     return c.json({ error: srv(lang, 'respond.lostContext') }, 500)
   }
 
@@ -434,7 +434,7 @@ app.post('/:id/respond', async (c) => {
   // 拒绝(approve 门):失败落定 + 退积分
   if (decline) {
     await deleteResume(c.env, project.id, job.id)
-    await markJobFailed(c.env, job.id, srv(lang, 'respond.declined'))
+    await markJobFailed(c.env, job.id, srv(lang, 'respond.declined'), c.executionCtx)
     await insertMessage(c.env.DB, project.id, 'user', srv(lang, 'respond.declined')).catch(() => {})
     return c.json({ ok: true, declined: true })
   }
@@ -443,7 +443,7 @@ app.post('/:id/respond', async (c) => {
   const source = await loadCheckpoint(c.env, project.id, job.id)
   if (!source || !Object.keys(source).length) {
     await deleteResume(c.env, project.id, job.id)
-    await markJobFailed(c.env, job.id, srv(lang, 'respond.lostContext'))
+    await markJobFailed(c.env, job.id, srv(lang, 'respond.lostContext'), c.executionCtx)
     return c.json({ error: srv(lang, 'respond.lostContext') }, 500)
   }
 

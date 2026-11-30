@@ -105,6 +105,10 @@ export const de: Record<DictKey, string> = {
   'account.tooShort': 'Das neue Passwort muss mindestens 6 Zeichen lang sein',
   'account.mismatch': 'Die beiden neuen Passwörter stimmen nicht überein',
   'account.sessionHint': 'Nach der Änderung des Passworts ist dieses Konto auf anderen Geräten abgemeldet.',
+  'account.notifyTitle': 'E-Mail, wenn eine Aufgabe fertig ist',
+  'account.notifyHint':
+    'Die Generierung im Hintergrund dauert meist mehr als zehn Minuten. Wenn aktiviert, erhalten Sie eine E-Mail, wenn eine Aufgabe abgeschlossen, fehlgeschlagen oder gestoppt wird (nur bei Aufgaben länger als 5 Minuten).',
+  'account.notifySaveFailed': 'Benachrichtigungseinstellung konnte nicht gespeichert werden',
 
   // ---------- Projektliste ----------
   'projects.title': 'Meine Projekte',

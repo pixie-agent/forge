@@ -224,8 +224,8 @@ function checkLayer(label, dir, baseName, accept) {
 
 // 前端:只有 dict.* 是词典(langs.ts / serverMessages.ts 不是)
 checkLayer('web/dict', 'web/src/lib/i18n', 'dict.zh', (n) => n.startsWith('dict.') && n !== 'dict.zh')
-// Worker / agent:messages/ 下除 grant.ts 外都是语言表
-checkLayer('worker/messages', 'src/lib/messages', 'zh', (n) => n !== 'grant')
+// Worker / agent:messages/ 下除 grant.ts(中英拼贴,不分语言)与 notify.ts(自带 11 语言布局)外都是语言表
+checkLayer('worker/messages', 'src/lib/messages', 'zh', (n) => n !== 'grant' && n !== 'notify')
 checkLayer('agent/messages', 'agent/src/messages', 'zh', () => true)
 
 // 法务文档:中英两份必须同构(其它语言暂无译本,回落到英文)

@@ -7,6 +7,7 @@ import { langOfPayload, srv, type Lang } from './i18n'
 import { clearArtifacts, DRAFT_VERSION_NO, putArtifacts } from './artifacts'
 import { deleteCheckpoint, deleteResume } from './checkpoints'
 import { logEvent } from './events'
+import { notifyJobDone, type WaitUntil } from './jobNotify'
 import type { AgentRunResult, FileMap } from './agent'
 
 interface JobRow {
@@ -20,7 +21,13 @@ interface JobRow {
 
 /** 任务落定结果:把产物写入「草稿」(源码树进 D1、构建产物进 R2)、补 assistant 消息。
  *  幂等:非活动任务直接忽略。这里**不再扣积分** —— 发起任务时冻结的那笔就是这次的账(见 src/lib/credits.ts)。 */
-export async function commitJob(env: Env, jobId: string, body: Partial<AgentRunResult>): Promise<{ ok: boolean; version?: number; reason?: string }> {
+export async function commitJob(
+  env: Env,
+  jobId: string,
+  body: Partial<AgentRunResult>,
+  /** 传入则任务结束邮件在后台发(waitUntil),不拖慢回调响应 */
+  ctx?: WaitUntil
+): Promise<{ ok: boolean; version?: number; reason?: string }> {
   const db = env.DB
   // 先取任务:语言随 payload 落库,后面的报错文案要按任务发起时的语言渲染
   const job = await db
@@ -108,6 +115,8 @@ export async function commitJob(env: Env, jobId: string, body: Partial<AgentRunR
   await insertMessage(db, job.project_id, 'assistant', assistantText)
   // 不在这里扣积分:积分在任务发起时就已经冻结(见 src/lib/credits.ts 的冻结-结算模型),
   // 成功落定即等于收费 —— 冻结那条流水就是这次的账。
+  // 任务结束邮件:跑得久的任务才发(阈值见 lib/email.ts),失败绝不影响已落定的成功
+  await notifyJobDone(env, jobId, ctx)
   return { ok: true, version: DRAFT_VERSION_NO }
 }
 
@@ -117,7 +126,7 @@ export async function commitJob(env: Env, jobId: string, body: Partial<AgentRunR
  * 不会出现"失败了界面上什么都没留下"的情况。
  * 真的完成迁移时退还该任务的冻结积分(失败不收费;计时/失联判死走同一条路径)。
  */
-export async function markJobFailed(env: Env, jobId: string, error: string): Promise<boolean> {
+export async function markJobFailed(env: Env, jobId: string, error: string, ctx?: WaitUntil): Promise<boolean> {
   const row = await env.DB
     .prepare(
       `UPDATE jobs SET status = 'failed', error = ?, updated_at = datetime('now')
@@ -132,13 +141,14 @@ export async function markJobFailed(env: Env, jobId: string, error: string): Pro
   await deleteResume(env, row.project_id, jobId).catch(() => {})
   await releaseJobCredits(env.DB, jobId, '任务未完成,已退还积分').catch(() => 0)
   await logEvent(env.DB, row.user_id, 'job_end', { jobId, status: 'failed' })
+  await notifyJobDone(env, jobId, ctx)
   return true
 }
 
 /** 失败落定(agent fail 回调入口)。error 为空时按任务语言给默认文案。 */
-export async function failJobWith(env: Env, jobId: string, error: string): Promise<void> {
+export async function failJobWith(env: Env, jobId: string, error: string, ctx?: WaitUntil): Promise<void> {
   const text = error.trim() || srv(await jobLang(env, jobId), 'job.failed')
-  await markJobFailed(env, jobId, text)
+  await markJobFailed(env, jobId, text, ctx)
 }
 
 /** 任务语言:从 payload 里取(任务发起时定的,回调时刻不知道用户此刻在用哪种语言) */
@@ -162,7 +172,7 @@ async function jobLang(env: Env, jobId: string): Promise<Lang> {
  *   迟到的 commit 只会返回 already-settled,不会把已停止的任务复活成成功。
  * 返回是否真的从活动态迁移到 cancelled(已终态/不存在返回 false)。
  */
-export async function cancelJob(env: Env, jobId: string): Promise<boolean> {
+export async function cancelJob(env: Env, jobId: string, ctx?: WaitUntil): Promise<boolean> {
   // 「已手动停止」按任务发起时的语言渲染(语言随 payload 落库,见 src/lib/i18n.ts)
   const lang = await jobLang(env, jobId)
   const row = await env.DB
@@ -183,5 +193,7 @@ export async function cancelJob(env: Env, jobId: string): Promise<boolean> {
   if (row?.project_id) await deleteResume(env, row.project_id, jobId).catch(() => {})
   await clearJobMessages(env.DB, jobId)
   await releaseJobCredits(env.DB, jobId, '已停止,退还积分').catch(() => 0)
+  // 用户自己点的停止:跑得久的话也发一封确认邮件(与成功/失败同一口径)
+  await notifyJobDone(env, jobId, ctx)
   return true
 }

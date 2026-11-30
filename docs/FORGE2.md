@@ -1813,3 +1813,47 @@ mismatch once made every user look like Free; the type system will not catch it,
 
 Verified on staging: Free → `plan: null`, domain `402`, pack checkout allowed; Plus → `plan_plus`, domain `201`,
 pack `402`; Pro (both rows) → `plan_pro`, pack `402`, re-subscribe `409`; canceled row → Free again.
+
+## 27. Job-done email notification (2026-11-30)
+
+Generation runs 15–20 minutes in the background; until now the only way to learn a job had finished was to
+keep the workspace open (polling / SSE). A job that reaches a terminal state now sends one email.
+
+- **Where it hooks in.** Every terminal transition in `src/lib/commit.ts` calls `notifyJobDone(env, jobId, ctx?)`
+  **after** its conditional `UPDATE` reported `changes = 1`: `commitJob` (succeeded), `markJobFailed` (failed —
+  this is also the path the cron sweep and the dispatch-failure fallback use), and `cancelJob` (cancelled). The
+  HITL resume-context write failure in `src/routes/internal.ts` used to flip the row to `failed` with a bare
+  `UPDATE`; it now goes through `markJobFailed` too, so it also releases the frozen credits and clears the
+  message queue. Because the guard is the same `UPDATE` that settles the job, replays and already-settled jobs
+  never send a second email.
+- **Only long jobs.** `JOB_DONE_MIN_SECONDS` in `src/lib/email.ts` (5 min) is measured from
+  `COALESCE(dispatched_at, created_at)` — the same clock the sweep uses, so time spent waiting at a human gate
+  does not count — to `jobs.updated_at`, the timestamp the settling `UPDATE` wrote. Not to `'now'`: the send
+  may be deferred by `waitUntil`, and a cron kill lags the real stop by minutes; either would inflate the
+  duration. A five-second tweak does not send anything; the user is still looking at the page.
+- **Language.** Rendered in the `lang` stored in the job payload at creation time (`langOfPayload`), never the
+  UI language at delivery time — the callback comes from the agent or cron. Templates live in
+  `src/lib/messages/notify.ts` as one `NotifyStrings` block per language; the HTML is assembled by a single
+  shared layout so every language has identical structure and placeholders by construction. `check-i18n.mjs`
+  excludes this file (it is not a `zh`-keyed table like the others in `messages/`).
+- **Preference.** `users.notify_job_done` (default 1; `schema.migrate-job-notify.sql`, mirrored in
+  `schema.sql`). Read in `GET /api/auth/me` (like `plan`, deliberately not in `getSessionUser`, which runs on
+  every request) and written by `POST /api/auth/notifications`. The Account page has the switch. Before the
+  migration has run the column is missing: the reader treats that as "on", the writer answers `503`, and the
+  switch shows the error instead of silently flipping back.
+- **The email never affects the job.** `notifyJobDone` swallows every error and only logs it. On HTTP paths the
+  caller passes `c.executionCtx` so the Resend round-trip runs under `waitUntil` and does not delay the agent's
+  commit callback; on the cron path (`sweepJobs`) no context is passed and the send is awaited, because the
+  sweep itself is a `waitUntil` promise and a detached promise inside it would be recycled with the Worker.
+- **Quota.** Resend's free tier is 100 emails/day for the **whole account**, shared with signup verification.
+  The 5-minute threshold is the only rate control: emails are 1:1 with long jobs, so the ceiling is the number
+  of long jobs. If volume ever crowds out verification mail, raise `JOB_DONE_MIN_SECONDS` — do not throttle
+  verification.
+- **Link.** `PUBLIC_BASE_URL + /workspace/<projectId>` — the binding of the environment that ran the job, same
+  rule as `verificationUrl`. The domain is never hardcoded.
+- **HTML safety.** Project name (user input), prompt (user text) and reason (agent / sweep message) are escaped
+  on the HTML path; the subject and the `text` alternative stay raw. `notify.ts` is covered by a render
+  self-check over 12 language codes × 3 statuses (placeholders, escaping, tag balance, fallback to `en`).
+
+Not verified end-to-end on staging yet: the migration, a real long job, and the switch UI all need a staging
+run before release.

@@ -115,6 +115,10 @@ export const es: Record<DictKey, string> = {
   'account.mismatch': 'Las dos contraseñas nuevas no coinciden',
   'account.sessionHint':
     'Al cambiar tu contraseña, esta cuenta cerrará sesión en los demás dispositivos.',
+  'account.notifyTitle': 'Avisarme por correo cuando termine una tarea',
+  'account.notifyHint':
+    'La generación en segundo plano suele tardar más de diez minutos. Si lo activas, recibirás un correo cuando una tarea termine, falle o se detenga (solo para tareas de más de 5 minutos).',
+  'account.notifySaveFailed': 'No se pudo guardar el ajuste de notificaciones',
 
   // ---------- proyectos ----------
   'projects.title': 'Mis proyectos',

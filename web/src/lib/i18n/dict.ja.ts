@@ -103,6 +103,10 @@ export const ja: Record<DictKey, string> = {
   'account.tooShort': '新しいパスワードは 6 文字以上にしてください',
   'account.mismatch': '新しいパスワードが一致しません',
   'account.sessionHint': 'パスワードを変更すると、このアカウントは他のデバイスでログイン解除されます。',
+  'account.notifyTitle': 'タスク完了をメールで通知',
+  'account.notifyHint':
+    'バックグラウンド生成には通常 10 分以上かかります。オンにすると、タスクが完了・失敗・停止されたときにメールでお知らせします(5 分を超えるタスクのみ)。',
+  'account.notifySaveFailed': '通知設定を保存できませんでした',
 
   // ---------- プロジェクト一覧 ----------
   'projects.title': 'マイプロジェクト',

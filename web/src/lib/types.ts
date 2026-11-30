@@ -6,6 +6,8 @@ export interface User {
   has_password: boolean
   /** 当前订阅档位(plus / pro);null 或缺失 = 免费用户。付费功能(如自定义域名)据此显示标识与锁定 */
   plan?: 'plan_plus' | 'plan_pro' | null
+  /** 任务结束邮件通知开关;缺失(旧后端)时按开启显示 */
+  notify_job_done?: boolean
 }
 
 export interface Project {

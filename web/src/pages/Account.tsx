@@ -14,15 +14,35 @@ import { useT } from '../lib/i18n'
  */
 export default function Account() {
   const t = useT()
-  const { user, refresh } = useAuth()
+  const { user, setUser, refresh } = useAuth()
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [confirm, setConfirm] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [notifyBusy, setNotifyBusy] = useState(false)
+  const [notifyError, setNotifyError] = useState('')
 
   const hasPassword = user?.has_password ?? false
+  const notifyJobDone = user?.notify_job_done ?? true
+
+  /** 任务结束邮件开关:乐观更新,失败回滚并提示(迁移没跑时后端返回 503) */
+  async function toggleNotify(next: boolean) {
+    if (!user || notifyBusy) return
+    setNotifyBusy(true)
+    setNotifyError('')
+    const prev = user.notify_job_done ?? true
+    setUser({ ...user, notify_job_done: next })
+    try {
+      await api('/api/auth/notifications', { method: 'POST', body: { notify_job_done: next } })
+    } catch (err) {
+      setUser({ ...user, notify_job_done: prev })
+      setNotifyError(err instanceof Error ? err.message : t('account.notifySaveFailed'))
+    } finally {
+      setNotifyBusy(false)
+    }
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -71,6 +91,35 @@ export default function Account() {
           <div>
             <p className="text-xs uppercase tracking-wide text-gray-400">{t('account.email')}</p>
             <p className="mt-1 text-sm text-gray-200">{user?.email}</p>
+          </div>
+
+          <div className="border-t border-gray-800 pt-4">
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <h2 className="text-sm font-medium text-gray-200">{t('account.notifyTitle')}</h2>
+                <p className="mt-1 text-xs leading-relaxed text-gray-500">{t('account.notifyHint')}</p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={notifyJobDone}
+                aria-label={t('account.notifyTitle')}
+                disabled={notifyBusy}
+                onClick={() => toggleNotify(!notifyJobDone)}
+                className={`relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-40 ${
+                  notifyJobDone ? 'bg-indigo-600' : 'bg-gray-700'
+                }`}
+              >
+                <span
+                  className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                    notifyJobDone ? 'translate-x-5.5' : 'translate-x-0.5'
+                  }`}
+                />
+              </button>
+            </div>
+            {notifyError && (
+              <p className="mt-2 rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-400">{notifyError}</p>
+            )}
           </div>
 
           <div className="border-t border-gray-800 pt-4">

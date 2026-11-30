@@ -110,6 +110,10 @@ export const fr: Record<DictKey, string> = {
   'account.mismatch': 'Les deux nouveaux mots de passe ne correspondent pas',
   'account.sessionHint':
     'Après avoir modifié votre mot de passe, ce compte est déconnecté sur les autres appareils.',
+  'account.notifyTitle': 'M’avertir par e-mail quand une tâche se termine',
+  'account.notifyHint':
+    'La génération en arrière-plan prend généralement plus de dix minutes. Une fois activé, vous recevez un e-mail quand une tâche se termine, échoue ou est arrêtée (uniquement pour les tâches de plus de 5 minutes).',
+  'account.notifySaveFailed': 'Impossible d’enregistrer le paramètre de notification',
 
   // ---------- projets ----------
   'projects.title': 'Mes projets',

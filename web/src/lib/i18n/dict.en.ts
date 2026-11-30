@@ -103,6 +103,10 @@ export const en: Record<DictKey, string> = {
   'account.tooShort': 'New password must be at least 6 characters',
   'account.mismatch': 'The two new passwords do not match',
   'account.sessionHint': 'After changing your password, this account is signed out on other devices.',
+  'account.notifyTitle': 'Email me when a task finishes',
+  'account.notifyHint':
+    'Generation in the background usually takes ten-odd minutes. When on, you get an email when a task completes, fails or is stopped (only for tasks longer than 5 minutes).',
+  'account.notifySaveFailed': 'Could not save notification setting',
 
   // ---------- projects ----------
   'projects.title': 'My projects',

@@ -105,6 +105,9 @@ export const zh = {
   'account.tooShort': '新密码至少 6 位',
   'account.mismatch': '两次输入的新密码不一致',
   'account.sessionHint': '修改密码后,该账号在其他设备上的登录会失效。',
+  'account.notifyTitle': '任务结束邮件通知',
+  'account.notifyHint': '后台生成通常要跑十几分钟。开启后,任务完成、失败或被停止时会发邮件提醒你(只对超过 5 分钟的任务发)。',
+  'account.notifySaveFailed': '通知设置保存失败',
 
   // ---------- 项目列表 ----------
   'projects.title': '我的项目',

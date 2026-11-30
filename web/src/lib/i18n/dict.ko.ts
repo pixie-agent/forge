@@ -105,6 +105,10 @@ export const ko: Record<DictKey, string> = {
   'account.tooShort': '새 비밀번호는 6자 이상이어야 합니다',
   'account.mismatch': '새로 입력한 두 비밀번호가 서로 다릅니다',
   'account.sessionHint': '비밀번호를 변경하면 이 계정의 다른 기기 로그인은 해제됩니다.',
+  'account.notifyTitle': '작업 완료 이메일 알림',
+  'account.notifyHint':
+    '백그라운드 생성은 보통 10분 이상 걸립니다. 켜면 작업이 완료·실패·중지되었을 때 이메일로 알려드립니다(5분을 넘는 작업만).',
+  'account.notifySaveFailed': '알림 설정을 저장하지 못했습니다',
 
   // ---------- 프로젝트 목록 ----------
   'projects.title': '내 프로젝트',

@@ -297,7 +297,38 @@ app.get('/me', async (c) => {
   const user = await getSessionUser(c.env.DB, c.req.raw)
   if (!user) return c.json({ error: '未登录' }, 401)
   // 订阅档位只在这里查一次下发给前端(付费功能标识据此显示);getSessionUser 刻意不查,见 src/lib/subscription.ts
-  return c.json({ user: { ...user, plan: await activePlan(c.env.DB, user.id) } })
+  const plan = await activePlan(c.env.DB, user.id)
+  return c.json({ user: { ...user, plan, notify_job_done: await notifyPreference(c.env.DB, user.id) } })
+})
+
+/**
+ * 读取任务结束邮件通知开关。列来自增量迁移(schema.migrate-job-notify.sql):
+ * 没跑迁移时 no such column → 当作开启(与迁移前一致:没有开关,默认发)。
+ */
+async function notifyPreference(db: D1Database, userId: string): Promise<boolean> {
+  const row = await db
+    .prepare('SELECT notify_job_done FROM users WHERE id = ?')
+    .bind(userId)
+    .first<{ notify_job_done: number | null }>()
+    .catch(() => null)
+  return Boolean(row?.notify_job_done ?? 1)
+}
+
+/** 任务结束邮件通知开关(账号设置页的开关)。迁移没跑时列不存在 → 400,提示运营先跑迁移 */
+app.post('/notifications', async (c) => {
+  const user = await getSessionUser(c.env.DB, c.req.raw)
+  if (!user) return c.json({ error: '未登录' }, 401)
+  const body = await c.req.json<{ notify_job_done?: unknown }>().catch(() => ({}) as { notify_job_done?: unknown })
+  const enabled = body.notify_job_done === true
+  try {
+    await c.env.DB.prepare('UPDATE users SET notify_job_done = ? WHERE id = ?').bind(enabled ? 1 : 0, user.id).run()
+  } catch (err) {
+    if (/no such column/i.test(err instanceof Error ? err.message : String(err))) {
+      return c.json({ error: '通知开关尚未启用(请先执行 schema.migrate-job-notify.sql)' }, 503)
+    }
+    throw err
+  }
+  return c.json({ ok: true, notify_job_done: enabled })
 })
 
 
