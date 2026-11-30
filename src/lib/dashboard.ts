@@ -59,6 +59,8 @@ export interface DashboardOverview {
   revenue_30d_minor: number
   active_subscriptions: number
   mrr_minor: number
+  /** 后台赠送、此刻仍生效的档位数(不计入 active_subscriptions / MRR) */
+  granted_plans: number
   cost_30d_usd: number
   cost_per_success_30d_usd: number | null
 }
@@ -109,6 +111,8 @@ export interface DashboardMonetization {
   active_subscriptions: number
   mrr_minor: number
   subscription_plans: { catalog_id: string; name: string; count: number; mrr_minor: number }[]
+  /** 后台赠送、此刻仍生效的档位数(不计入 active_subscriptions / MRR) */
+  granted_plans: number
   consumed_credits_30d: number
   purchased_credits_30d: number
   users_with_usage: number
@@ -330,7 +334,9 @@ export async function buildDashboard(env: Env, requestedDays: number, requestedE
            (SELECT COALESCE(SUM(amount_minor),0) FROM orders WHERE status = 'paid') AS revenue_total_minor,
            (SELECT COALESCE(SUM(amount_minor),0) FROM orders WHERE status = 'paid' AND paid_at >= ${since30} AND paid_at < ${until}) AS revenue_30d_minor,
            (SELECT COUNT(*) FROM orders WHERE status = 'refunded') AS refunded_orders,
-           (SELECT COUNT(*) FROM subscriptions WHERE status IN ('active','trialing')) AS active_subscriptions,
+           (SELECT COUNT(*) FROM subscriptions WHERE status IN ('active','trialing') AND provider <> 'manual') AS active_subscriptions,
+           (SELECT COUNT(*) FROM subscriptions WHERE status = 'active' AND provider = 'manual'
+              AND (current_period_end IS NULL OR current_period_end > datetime('now'))) AS granted_plans,
            (SELECT COALESCE(SUM(-delta),0) FROM credit_ledger WHERE reason = 'job_hold' AND created_at >= ${since30} AND created_at < ${until}) AS consumed_credits_30d,
            (SELECT COALESCE(SUM(delta),0) FROM credit_ledger WHERE reason = 'purchase' AND created_at >= ${since30} AND created_at < ${until}) AS purchased_credits_30d,
            (SELECT COALESCE(SUM(delta),0) FROM credit_ledger WHERE reason = 'purchase') AS purchased_credits_total,
@@ -460,7 +466,7 @@ export async function buildDashboard(env: Env, requestedDays: number, requestedE
     db
       .prepare(
         `SELECT COALESCE(catalog_id,'') AS catalog_id, status, COUNT(*) AS n
-           FROM subscriptions GROUP BY catalog_id, status`
+           FROM subscriptions WHERE provider <> 'manual' GROUP BY catalog_id, status`
       )
       .all<{ catalog_id: string; status: string; n: number }>(),
     db
@@ -567,6 +573,8 @@ export async function buildDashboard(env: Env, requestedDays: number, requestedE
     return { catalog_id: plan.id, name: plan.name, count, mrr_minor: count * plan.priceMinor }
   })
   const mrrMinor = subscriptionPlans.reduce((s, p) => s + p.mrr_minor, 0)
+  // 赠送档位单独计数:不产生收入,混进 active_subscriptions / MRR 会虚高
+  const grantedPlans = n(snap.granted_plans)
 
   const paidOrders = n(snap.paid_orders)
   const refundedOrders = n(snap.refunded_orders)
@@ -672,6 +680,7 @@ export async function buildDashboard(env: Env, requestedDays: number, requestedE
       revenue_30d_minor: revenue30dMinor,
       active_subscriptions: activeSubscriptions,
       mrr_minor: mrrMinor,
+      granted_plans: grantedPlans,
       cost_30d_usd: cost30Usd,
       cost_per_success_30d_usd: (() => {
         const success30 = n(snap.jobs_succeeded_30d)
@@ -712,6 +721,7 @@ export async function buildDashboard(env: Env, requestedDays: number, requestedE
       first_purchase_median_days: percentile(firstPurchaseDays, 50),
       active_subscriptions: activeSubscriptions,
       mrr_minor: mrrMinor,
+      granted_plans: grantedPlans,
       subscription_plans: subscriptionPlans,
       consumed_credits_30d: consumedCredits30d,
       purchased_credits_30d: n(snap.purchased_credits_30d),

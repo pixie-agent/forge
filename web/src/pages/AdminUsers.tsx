@@ -218,6 +218,7 @@ export default function AdminUsers() {
                   </th>
                   <th className="px-4 py-2.5 font-medium">邮箱</th>
                   <th className="px-4 py-2.5 font-medium">积分</th>
+                  <th className="px-4 py-2.5 font-medium">档位</th>
                   <th className="px-4 py-2.5 font-medium">项目</th>
                   <th className="px-4 py-2.5 font-medium">版本</th>
                   <th className="px-4 py-2.5 font-medium">对话</th>
@@ -246,6 +247,21 @@ export default function AdminUsers() {
                       <div className="font-mono text-xs text-gray-600">{u.id.slice(0, 8)}</div>
                     </td>
                     <td className="px-4 py-2.5 text-gray-300">{u.credits}</td>
+                    {/* 档位:付费与赠送合并判断后的生效档;赠送的加「赠」角标,一眼区分 */}
+                    <td className="px-4 py-2.5">
+                      {u.plan ? (
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-xs ${
+                            u.plan === 'plan_pro' ? 'bg-amber-500/15 text-amber-300' : 'bg-indigo-500/15 text-indigo-300'
+                          }`}
+                        >
+                          {u.plan === 'plan_pro' ? 'Pro' : 'Plus'}
+                          {u.manual_plan && <span className="ml-1 text-[10px] opacity-70">赠</span>}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-gray-600">免费</span>
+                      )}
+                    </td>
                     <td className="px-4 py-2.5 text-gray-400">{u.projects_count}</td>
                     <td className="px-4 py-2.5 text-gray-400">{u.versions_count}</td>
                     <td className="px-4 py-2.5 text-gray-400">{u.messages_count}</td>

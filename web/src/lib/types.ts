@@ -319,6 +319,13 @@ export interface AdminUser {
   bytes_total: number
   /** 最近活跃:最后一次任务时间;无任务时回退注册时间 */
   last_active_at: string
+  /** 此刻生效的最高档位(付费 + 后台赠送合并判断;免费用户为 null) */
+  plan?: 'plan_plus' | 'plan_pro' | null
+  /** 后台赠送的那一条(没有为 null);`manual_period_end` 为 null = 永久 */
+  manual_plan?: 'plan_plus' | 'plan_pro' | null
+  manual_period_end?: string | null
+  /** 用户自己的付费订阅档位(没有为 null),用来提示「用户已经买了」 */
+  paid_plan?: 'plan_plus' | 'plan_pro' | null
 }
 
 /** 用户详情页里的项目行:项目指标 + 构建产物字节 + 数据行数 */
@@ -513,6 +520,7 @@ export interface AdminDashboardOverview {
   revenue_30d_minor: number
   active_subscriptions: number
   mrr_minor: number
+  granted_plans: number
   cost_30d_usd: number
   cost_per_success_30d_usd: number | null
 }
@@ -561,6 +569,8 @@ export interface AdminDashboardMonetization {
   first_purchase_median_days: number | null
   active_subscriptions: number
   mrr_minor: number
+  /** 后台赠送、此刻仍生效的档位数(不计入活跃订阅 / MRR) */
+  granted_plans: number
   subscription_plans: { catalog_id: string; name: string; count: number; mrr_minor: number }[]
   consumed_credits_30d: number
   purchased_credits_30d: number

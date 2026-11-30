@@ -18,6 +18,9 @@ const CREDIT_REASON_LABELS: Record<string, string> = {
   expire: '过期',
 }
 
+/** 订阅档位的后台展示名(与服务端 src/lib/plans.ts 的 name 一致,后台固定中文,不进 i18n 词典) */
+const PLAN_LABELS: Record<string, string> = { plan_plus: 'Plus', plan_pro: 'Pro' }
+
 /** 单个用户详情:用量聚合 + 该用户的项目 + 最近任务时间线 + 积分流水,可人工加积分 */
 export default function AdminUser() {
   const { id = '' } = useParams()
@@ -29,6 +32,12 @@ export default function AdminUser() {
   const [grantNotify, setGrantNotify] = useState(false)
   const [granting, setGranting] = useState(false)
   const [notice, setNotice] = useState('')
+  // 赠送档位:默认 Plus + 30 天;「永久」勾上后忽略天数
+  const [planId, setPlanId] = useState<'plan_plus' | 'plan_pro'>('plan_plus')
+  const [planDays, setPlanDays] = useState('30')
+  const [planForever, setPlanForever] = useState(false)
+  const [planNotify, setPlanNotify] = useState(false)
+  const [planBusy, setPlanBusy] = useState(false)
 
   const load = useCallback(async () => {
     setError('')
@@ -87,6 +96,63 @@ export default function AdminUser() {
       setError((err as Error).message)
     } finally {
       setGranting(false)
+    }
+  }
+
+  const grantUserPlan = async () => {
+    if (planBusy) return
+    const label = PLAN_LABELS[planId]
+    const term = planForever ? '永久' : `${Math.floor(Number(planDays))} 天`
+    if (!planForever && (!Number.isInteger(Number(planDays)) || Number(planDays) <= 0)) {
+      setNotice('')
+      setError('有效期天数必须是正整数')
+      return
+    }
+    if (!window.confirm(`给 ${user?.email ?? '该用户'} 赠送 ${label} 档位(${term})${planNotify ? ',并发送邮件通知' : ''}?`)) return
+
+    setPlanBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const data = await api<{
+        plan: 'plan_plus' | 'plan_pro' | null
+        manual_plan: 'plan_plus' | 'plan_pro'
+        manual_period_end: string | null
+        notify: { requested: boolean; status: 'skipped' | 'sent' | 'failed' | 'unverified' }
+      }>(`/api/admin/users/${id}/plan`, {
+        method: 'POST',
+        body: { plan: planId, days: planForever ? null : Number(planDays), forever: planForever, notify: planNotify },
+      })
+      const parts = [`已赠送 ${PLAN_LABELS[data.manual_plan]}${data.manual_period_end ? `,到期 ${formatTime(data.manual_period_end)}` : '（永久）'}`]
+      parts.push(`当前生效:${data.plan ? PLAN_LABELS[data.plan] : '免费'}`)
+      if (data.notify.requested) {
+        if (data.notify.status === 'sent') parts.push('已邮件通知')
+        else if (data.notify.status === 'unverified') parts.push('邮箱未验证,未发送邮件')
+        else parts.push('邮件通知失败')
+      }
+      setNotice(parts.join('；'))
+      await load()
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setPlanBusy(false)
+    }
+  }
+
+  const revokeUserPlan = async () => {
+    if (planBusy) return
+    if (!window.confirm(`撤回 ${user?.email ?? '该用户'} 的赠送档位?用户将按付费订阅回落(没有付费订阅则回到免费)`)) return
+    setPlanBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const data = await api<{ plan: 'plan_plus' | 'plan_pro' | null }>(`/api/admin/users/${id}/plan`, { method: 'DELETE' })
+      setNotice(`已撤回赠送档位,当前生效:${data.plan ? PLAN_LABELS[data.plan] : '免费'}`)
+      await load()
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setPlanBusy(false)
     }
   }
 
@@ -176,6 +242,86 @@ export default function AdminUser() {
                   {granting ? '处理中…' : '加积分'}
                 </button>
                 {notice && <span className="text-xs text-emerald-400">{notice}</span>}
+              </div>
+
+              {/* 赠送档位(不收费):只解锁付费功能(自定义域名),不发积分;与「加积分」分开,避免一个表单两种语义 */}
+              <div className="mt-4 border-t border-gray-800 pt-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-medium text-gray-300">赠送档位</span>
+                  <span className="text-xs text-gray-500">
+                    当前生效:
+                    {user.plan ? (
+                      <span className={user.plan === 'plan_pro' ? 'text-amber-300' : 'text-indigo-300'}>{PLAN_LABELS[user.plan]}</span>
+                    ) : (
+                      <span className="text-gray-400">免费</span>
+                    )}
+                    {user.manual_plan && (
+                      <span className="ml-1 text-gray-500">
+                        （赠送 {PLAN_LABELS[user.manual_plan]}
+                        {user.manual_period_end ? ` · 到期 ${formatTime(user.manual_period_end)}` : ' · 永久'}）
+                      </span>
+                    )}
+                    {user.paid_plan && <span className="ml-1 text-gray-500">（付费 {PLAN_LABELS[user.paid_plan]}）</span>}
+                  </span>
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <select
+                    value={planId}
+                    onChange={(e) => setPlanId(e.target.value as 'plan_plus' | 'plan_pro')}
+                    className="rounded-xl border border-gray-700 bg-gray-950 px-3 py-2 text-sm outline-none focus:border-emerald-500"
+                  >
+                    <option value="plan_plus">Plus</option>
+                    <option value="plan_pro">Pro</option>
+                  </select>
+                  <input
+                    type="number"
+                    min={1}
+                    step={1}
+                    value={planDays}
+                    onChange={(e) => setPlanDays(e.target.value)}
+                    disabled={planForever}
+                    placeholder="天数"
+                    className="w-24 rounded-xl border border-gray-700 bg-gray-950 px-3 py-2 text-sm outline-none focus:border-emerald-500 disabled:opacity-40"
+                  />
+                  <span className="text-sm text-gray-400">天</span>
+                  <label className="flex items-center gap-1.5 text-sm text-gray-400">
+                    <input
+                      type="checkbox"
+                      checked={planForever}
+                      onChange={(e) => setPlanForever(e.target.checked)}
+                      className="h-4 w-4 accent-emerald-600"
+                    />
+                    永久
+                  </label>
+                  <label className="flex items-center gap-1.5 text-sm text-gray-400">
+                    <input
+                      type="checkbox"
+                      checked={planNotify}
+                      onChange={(e) => setPlanNotify(e.target.checked)}
+                      className="h-4 w-4 accent-emerald-600"
+                    />
+                    邮件通知用户
+                  </label>
+                  <button
+                    onClick={() => void grantUserPlan()}
+                    disabled={planBusy}
+                    className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    {planBusy ? '处理中…' : user.manual_plan ? '更新赠送' : '赠送'}
+                  </button>
+                  {user.manual_plan && (
+                    <button
+                      onClick={() => void revokeUserPlan()}
+                      disabled={planBusy}
+                      className="rounded-xl border border-red-500/40 px-3 py-2 text-sm text-red-300 hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      撤回
+                    </button>
+                  )}
+                </div>
+                <p className="mt-2 text-xs text-gray-600">
+                  赠送只解锁付费功能(自定义域名),不发积分;同一用户只保留一条赠送记录,再次赠送会覆盖档位与到期日。不计入活跃订阅与 MRR。
+                </p>
               </div>
             </div>
 

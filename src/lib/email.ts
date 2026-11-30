@@ -1,6 +1,8 @@
 import type { Env } from '../types'
 import { newToken } from './auth'
 import { grant, interpolate, srv, type Lang } from './i18n'
+import { planGrant } from './messages/grant'
+import { findPlan } from './plans'
 
 const encoder = new TextEncoder()
 
@@ -117,6 +119,57 @@ export async function sendCreditGrantEmails(
         failed += 1
         console.error('[email] credit grant notice failed', result.reason)
       }
+    }
+  }
+  return { sent, failed }
+}
+
+/** 到期日 → 邮件里的一句话说明;永久时给空串(中英各一条,避免在词典里拼句子) */
+function planExpiryText(expiresAt: string | null, lang: 'zh' | 'en'): string {
+  if (!expiresAt) return ''
+  // 库里是 UTC 的 `YYYY-MM-DD HH:MM:SS`,按 UTC 的日期展示即可(到期判断在服务端,不依赖用户时区)
+  const d = new Date(`${expiresAt.replace(' ', 'T')}Z`)
+  if (Number.isNaN(d.getTime())) return ''
+  const day = d.toISOString().slice(0, 10)
+  return lang === 'zh' ? `有效期至 ${day}。` : `It is active until ${day}.`
+}
+
+/** 后台赠送档位的通知邮件(中英双语,同加积分邮件的理由:运营手动触发,不猜收件人语言) */
+export async function sendPlanGrantEmail(env: Env, to: string, planId: string, expiresAt: string | null): Promise<string> {
+  const base = env.PUBLIC_BASE_URL.replace(/\/+$/, '')
+  const link = new URL('/', base).toString()
+  const name = findPlan(planId)?.name ?? planId
+  const vars = {
+    plan: name,
+    link,
+    expiresZh: planExpiryText(expiresAt, 'zh'),
+    expiresEn: planExpiryText(expiresAt, 'en'),
+  }
+  const subject = `${interpolate(planGrant.zh.subject, vars)} · ${interpolate(planGrant.en.subject, vars)}`
+  const text = `${interpolate(planGrant.zh.text, vars)}\n\n---\n\n${interpolate(planGrant.en.text, vars)}`
+  const html = `${interpolate(planGrant.zh.html, vars)}${interpolate(planGrant.en.html, vars)}`
+  return sendEmail(env, to, subject, text, html)
+}
+
+export interface PlanGrantNotice {
+  to: string
+  plan: string
+  expiresAt: string | null
+}
+
+/** 赠送档位邮件(单个用户;保留数组签名是为了与 sendCreditGrantEmails 对齐) */
+export async function sendPlanGrantEmails(
+  env: Env,
+  notices: PlanGrantNotice[]
+): Promise<{ sent: number; failed: number }> {
+  const results = await Promise.allSettled(notices.map((n) => sendPlanGrantEmail(env, n.to, n.plan, n.expiresAt)))
+  let sent = 0
+  let failed = 0
+  for (const result of results) {
+    if (result.status === 'fulfilled') sent += 1
+    else {
+      failed += 1
+      console.error('[email] plan grant notice failed', result.reason)
     }
   }
   return { sent, failed }

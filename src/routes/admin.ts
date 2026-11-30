@@ -42,7 +42,15 @@ import { hasPrice } from '../lib/pricing'
 import { buildDashboard } from '../lib/dashboard'
 import { normalizeShowcaseTags, showcaseTagsText } from '../lib/showcase'
 import { grantAdminCredits } from '../lib/credits'
-import { sendCreditGrantEmails } from '../lib/email'
+import { sendCreditGrantEmails, sendPlanGrantEmails } from '../lib/email'
+import {
+  MANUAL_PLAN_DEFAULT_DAYS,
+  MANUAL_PROVIDER,
+  activePlan,
+  grantPlan,
+  revokePlan,
+  type PlanId,
+} from '../lib/subscription'
 
 const app = new Hono<{ Bindings: Env }>()
 
@@ -801,7 +809,7 @@ app.get('/users', async (c) => {
 
   const { results } = await c.env.DB
     .prepare(
-      `SELECT u.id, u.email, u.credits, u.created_at, ${USER_USAGE_COLUMNS}
+      `SELECT u.id, u.email, u.credits, u.created_at, ${USER_USAGE_COLUMNS}, ${USER_PLAN_COLUMNS}
        FROM users u
        ${where}
        ORDER BY last_active_at DESC
@@ -818,7 +826,7 @@ app.get('/users', async (c) => {
 app.get('/users/:id', async (c) => {
   const id = c.req.param('id')
   const user = await c.env.DB
-    .prepare(`SELECT u.id, u.email, u.credits, u.created_at, ${USER_USAGE_COLUMNS} FROM users u WHERE u.id = ?`)
+    .prepare(`SELECT u.id, u.email, u.credits, u.created_at, ${USER_USAGE_COLUMNS}, ${USER_PLAN_COLUMNS} FROM users u WHERE u.id = ?`)
     .bind(id)
     .first()
   if (!user) return c.json({ error: '用户不存在' }, 404)
@@ -970,6 +978,103 @@ app.post('/users/credits', async (c) => {
     users: grants.map((g) => ({ id: g.userId, credits: g.credits })),
     notify: notifySummary,
   })
+})
+
+/**
+ * 用户当前的档位视图(后台用户列表 / 详情共用):
+ *   - `plan`:此刻生效的最高档位(付费 + 赠送合并判断,与用户侧 /api/auth/me 口径一致)
+ *   - `manual_plan` / `manual_period_end`:后台赠送的那一条(没有为 null),运营据此判断「还能不能改」
+ *   - `paid_plan`:付费订阅的最高档(没有为 null),用来提示「用户自己已经买了」
+ */
+const USER_PLAN_COLUMNS = `
+  (SELECT catalog_id FROM subscriptions s
+     WHERE s.user_id = u.id AND s.status IN ('active','trialing')
+       AND (s.provider <> '${MANUAL_PROVIDER}' OR s.current_period_end IS NULL OR s.current_period_end > datetime('now'))
+     ORDER BY CASE s.catalog_id WHEN 'plan_pro' THEN 2 WHEN 'plan_plus' THEN 1 ELSE 0 END DESC
+     LIMIT 1) AS plan,
+  (SELECT catalog_id FROM subscriptions s
+     WHERE s.user_id = u.id AND s.provider = '${MANUAL_PROVIDER}' AND s.status = 'active'
+     LIMIT 1) AS manual_plan,
+  (SELECT current_period_end FROM subscriptions s
+     WHERE s.user_id = u.id AND s.provider = '${MANUAL_PROVIDER}' AND s.status = 'active'
+     LIMIT 1) AS manual_period_end,
+  (SELECT catalog_id FROM subscriptions s
+     WHERE s.user_id = u.id AND s.provider <> '${MANUAL_PROVIDER}' AND s.status IN ('active','trialing')
+     ORDER BY CASE s.catalog_id WHEN 'plan_pro' THEN 2 WHEN 'plan_plus' THEN 1 ELSE 0 END DESC
+     LIMIT 1) AS paid_plan`
+
+/**
+ * 校验「赠送档位」请求体:
+ *   - plan:必须是目录里的档位(plan_plus / plan_pro)
+ *   - days:有效期天数,正整数;`null` / 省略且 `forever !== true` 时取默认 30 天
+ *   - forever:true = 永久(忽略 days)
+ * 到期时间由这里统一换算成 SQLite 的 UTC 串,grantPlan 只负责写。
+ */
+function parseAdminPlanGrant(body: {
+  plan?: unknown
+  days?: unknown
+  forever?: unknown
+}): { plan: PlanId; expiresAt: string | null } | { error: string } {
+  if (body.plan !== 'plan_plus' && body.plan !== 'plan_pro') return { error: '档位不合法' }
+  if (body.forever === true) return { plan: body.plan, expiresAt: null }
+
+  let days = body.days === undefined || body.days === null || body.days === '' ? MANUAL_PLAN_DEFAULT_DAYS : Number(body.days)
+  if (!Number.isInteger(days) || days <= 0) return { error: '有效期天数必须是正整数' }
+  if (days > 3650) return { error: '有效期最多 3650 天' }
+  // 与 datetime('now') 同格式(UTC、空格分隔),activePlan 才能直接做字符串比较
+  const expiresAt = new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 19).replace('T', ' ')
+  return { plan: body.plan, expiresAt }
+}
+
+/**
+ * 给单个用户赠送档位(不收费)。写入 / 覆盖该用户的 manual 行(每个用户固定一条,重复赠送 = 改档位或改期)。
+ * 不发积分:档位只解锁付费功能(目前是自定义域名),积分仍走「加积分」。
+ * 返回赠送后用户的生效档位;notify=true 时发一封中英双语邮件,失败不影响赠送本身。
+ */
+app.post('/users/:id/plan', async (c) => {
+  const id = c.req.param('id')
+  const body = await c.req
+    .json<{ plan?: unknown; days?: unknown; forever?: unknown; note?: unknown; notify?: unknown }>()
+    .catch(() => ({}) as { plan?: unknown; days?: unknown; forever?: unknown; note?: unknown; notify?: unknown })
+  const parsed = parseAdminPlanGrant(body)
+  if ('error' in parsed) return c.json({ error: parsed.error }, 400)
+
+  const user = await c.env.DB
+    .prepare('SELECT email, email_verified FROM users WHERE id = ?')
+    .bind(id)
+    .first<{ email: string; email_verified: number }>()
+  if (!user) return c.json({ error: '用户不存在' }, 404)
+
+  const grant = await grantPlan(c.env.DB, id, parsed.plan, parsed.expiresAt)
+  const plan = await activePlan(c.env.DB, id)
+
+  let notifyStatus: 'skipped' | 'sent' | 'failed' | 'unverified' = 'skipped'
+  if (body.notify === true) {
+    if (!user.email_verified) {
+      notifyStatus = 'unverified'
+    } else {
+      const { sent } = await sendPlanGrantEmails(c.env, [{ to: user.email, plan: grant.catalogId, expiresAt: grant.periodEnd }])
+      notifyStatus = sent === 1 ? 'sent' : 'failed'
+    }
+  }
+
+  return c.json({
+    ok: true,
+    plan,
+    manual_plan: grant.catalogId,
+    manual_period_end: grant.periodEnd,
+    notify: { requested: body.notify === true, status: notifyStatus },
+  })
+})
+
+/**
+ * 撤回赠送:manual 行置为 expired(保留痕迹,不物理删除)。用户若还持有付费订阅,生效档位回落到付费档。
+ * 没有 manual 行(或已经撤回过)时返回 404,让前端提示「没有可撤回的赠送」。
+ */
+app.delete('/users/:id/plan', async (c) => {
+  const id = c.req.param('id')
+  if (!(await revokePlan(c.env.DB, id))) return c.json({ error: '没有可撤回的赠送档位' }, 404)
+  return c.json({ ok: true, plan: await activePlan(c.env.DB, id), manual_plan: null, manual_period_end: null })
 })
 
 /** 单个产物详情:项目 + 属主 + 版本元信息 + 草稿 + 对话 + 任务(含 agent 日志尾部)+ 站点数据计数 */

@@ -293,7 +293,11 @@ function DashboardBody({ d, points }: { d: AdminDashboard; points: string[] }) {
             tone="text-emerald-300"
           />
           <Stat label="近 30 天收入" value={fmtMoney(o.revenue_30d_minor)} sub={`累计 ${fmtMoney(o.revenue_total_minor)}`} />
-          <Stat label="MRR" value={fmtMoney(o.mrr_minor)} sub={`活跃订阅 ${fmtInt(o.active_subscriptions)}`} />
+          <Stat
+            label="MRR"
+            value={fmtMoney(o.mrr_minor)}
+            sub={`活跃订阅 ${fmtInt(o.active_subscriptions)} · 赠送 ${fmtInt(o.granted_plans)}`}
+          />
           <Stat
             label="任务 / 成功率"
             value={fmtInt(o.jobs_today)}
@@ -439,7 +443,11 @@ function DashboardBody({ d, points }: { d: AdminDashboard; points: string[] }) {
           <Stat label="ARPPU" value={fmtMoney(m.arppu_minor)} sub={`ARPU(30d) ${fmtMoney(m.arpu_30d_minor)}`} />
           <Stat label="首购时延中位数" value={m.first_purchase_median_days === null ? '—' : `${m.first_purchase_median_days.toFixed(1)} 天`} sub="注册 → 首笔已支付订单" />
           <Stat label="退款率" value={fmtPct(m.refund_rate)} sub={`退款订单 ${fmtInt(m.refunded_orders)}`} />
-          <Stat label="MRR" value={fmtMoney(m.mrr_minor)} sub={`活跃订阅 ${fmtInt(m.active_subscriptions)}`} />
+          <Stat
+            label="MRR"
+            value={fmtMoney(m.mrr_minor)}
+            sub={`活跃订阅 ${fmtInt(m.active_subscriptions)} · 赠送 ${fmtInt(m.granted_plans)}`}
+          />
           <Stat label="现金毛利(30d)" value={fmtUsd(m.cash_margin_30d_usd)} sub="收入 - 成本" tone={m.cash_margin_30d_usd >= 0 ? 'text-emerald-300' : 'text-red-400'} />
           <Stat
             label="消耗口径毛利(30d)"
@@ -471,7 +479,7 @@ function DashboardBody({ d, points }: { d: AdminDashboard; points: string[] }) {
               </tbody>
             </table>
             <p className="mt-3 text-xs text-gray-600">
-              订阅收入只在 subscription.paid 时发积分,因此 MRR 用活跃订阅 × 本地目录月价估算。
+              订阅收入只在 subscription.paid 时发积分,因此 MRR 用活跃订阅 × 本地目录月价估算。后台赠送的档位不计入活跃订阅与 MRR,单独计数。
             </p>
           </div>
 
