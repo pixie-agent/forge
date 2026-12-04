@@ -45,7 +45,7 @@ export const nl: Record<DictKey, string> = {
   'landing.heroSep': ' ',
   'landing.heroHighlight': 'een kant-en-klare website',
   'landing.subtitle':
-    'Beschrijf wat je wilt. De AI plant en programmeert het, en een paar seconden later krijg je een echte, werkende pagina die je kunt publiceren en delen.',
+    'Forge is een AI-websitebouwer: beschrijf je idee in één zin en hij plant, ontwerpt en programmeert in enkele minuten een echte, publiceerbare website voor je.',
   'landing.placeholder': 'bv. Een website voor een buurtbakkerij, met signatuurbroden, prijzen en boekingen…',
   'landing.creditHint': '{cost} credit per generatie · {signup} gratis credits bij registratie',
   'landing.start': 'Beginnen met genereren',
@@ -60,6 +60,16 @@ export const nl: Record<DictKey, string> = {
   'landing.showcaseSubtitle': 'Sites gebouwd met Forge. Open er een, of kloon hem en maak hem van jezelf.',
   'landing.showcaseClone': 'Klonen',
   'landing.showcaseCloning': 'Bezig met klonen…',
+  'landing.audience': 'Voor mensen zonder technisch team: winkeliers, indie-ontwikkelaars, ontwerpers, evenementenorganisatoren — iedereen die snel een echte website online wil.',
+  'landing.primaryCta': 'Beschrijf je idee en begin',
+  'landing.secondaryCta': 'Bekijk prijzen',
+  'landing.showcaseOpen': 'Site openen',
+  'landing.pricingEyebrow': 'Prijzen',
+  'landing.pricingHeadline': 'Meld je aan, krijg {credits} gratis credits en probeer voor je koopt',
+  'landing.pricingBody': 'Elke generatie of wijziging kost 1 credit. Zijn ze op? Koop dan een eenmalig pakket of neem een maandabonnement.',
+  'pricing.signupBonus': 'Krijg {credits} gratis credits bij registratie — geen kaart nodig',
+  'login.signupBonusTitle': 'Meld je aan en krijg {credits} credits',
+  'login.signupBonusBody': 'Verrekend na verificatie van je e-mail — genoeg voor {credits} sites gratis.',
 
   // ---------- inloggen / registreren ----------
   'login.login': 'Inloggen',

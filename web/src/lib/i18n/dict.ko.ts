@@ -47,7 +47,7 @@ export const ko: Record<DictKey, string> = {
   'landing.heroSep': ' ',
   'landing.heroHighlight': '바로 배포할 수 있는 웹사이트로',
   'landing.subtitle':
-    '원하는 것을 설명해 보세요. AI가 계획을 세우고 코드를 작성해 주면, 잠시 뒤 실제로 동작하는 페이지를 받아 바로 배포하고 공유할 수 있습니다.',
+    'Forge는 AI 웹사이트 빌더입니다. 아이디어를 한 문장으로 적으면 기획·디자인·코딩까지 진행해 몇 분 만에 실제로 배포할 수 있는 사이트를 만들어 드립니다.',
   'landing.placeholder': '예: 동네 제빵소 공식 홈페이지 — 대표 빵, 가격, 예약 방법 소개…',
   'landing.creditHint': '생성 1회당 {cost} 크레딧 · 가입 시 {signup} 크레딧 지급',
   'landing.start': '생성 시작',
@@ -62,6 +62,16 @@ export const ko: Record<DictKey, string> = {
   'landing.showcaseSubtitle': 'Forge로 만들어진 사이트들입니다. 하나 열어 보거나, 클론해서 나만의 사이트로 발전시켜 보세요.',
   'landing.showcaseClone': '클론',
   'landing.showcaseCloning': '클론 중…',
+  'landing.audience': '개발팀이 없는 분들을 위해: 소상공인, 개인 개발자, 디자이너, 행사 주최자 등 빠르게 웹사이트를 올리고 싶은 모든 분.',
+  'landing.primaryCta': '아이디어를 적고 시작하기',
+  'landing.secondaryCta': '요금 보기',
+  'landing.showcaseOpen': '사이트 열기',
+  'landing.pricingEyebrow': '요금',
+  'landing.pricingHeadline': '가입하면 {credits}크레딧 증정, 구매 전에 먼저 써 보세요',
+  'landing.pricingBody': '생성·수정 1회에 1크레딧이 듭니다. 다 쓰면 일회성 팩을 구매하거나 월간 구독할 수 있습니다.',
+  'pricing.signupBonus': '가입 시 {credits}크레딧 무료 증정 — 카드 등록 불필요',
+  'login.signupBonusTitle': '가입하고 {credits}크레딧 받기',
+  'login.signupBonusBody': '이메일 인증 후 자동으로 지급됩니다. 사이트 {credits}개를 무료로 만들 수 있습니다.',
 
   // ---------- 로그인 / 가입 ----------
   'login.login': '로그인',

@@ -4,6 +4,21 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Forge — 把想法锻造成可上线的网站</title>
+    <!--
+      平台首页的分享卡片(X / Instagram / 微信等)。生产站点是客户端渲染的 SPA,爬虫不执行 JS,
+      只能读到这里 —— 所以文案必须写死在本文件里,不能依赖词典。这是平台自己的页面,
+      不是用户生成的站点(index.html 在生成管线里是模型不可改的平台文件,两者互不影响)。
+      暂无图片素材,先不写 og:image;补图时 1200×630 即可。
+    -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Forge" />
+    <meta property="og:title" content="Forge — 把想法锻造成可上线的网站" />
+    <meta
+      property="og:description"
+      content="Forge 是一个 AI 网站生成器:用一句话描述你的想法,它负责规划、设计与编码,几分钟内给你一个真实可用、可发布的网站。免费注册即可开始。"
+    />
+    <meta property="og:locale" content="zh_CN" />
+    <meta name="twitter:card" content="summary" />
     <script>
       // 首屏前置应用主题,避免刷新时暗→亮闪烁;默认暗色
       try {

@@ -46,7 +46,7 @@ export const fr: Record<DictKey, string> = {
   'landing.heroSep': ' ',
   'landing.heroHighlight': 'un site web prêt à être publié',
   'landing.subtitle':
-    'Décrivez ce que vous voulez. L’IA planifie et écrit le code, et quelques instants plus tard vous obtenez une vraie page fonctionnelle que vous pouvez publier et partager.',
+    'Forge est un créateur de sites web par IA : décrivez votre idée en une phrase et il la planifie, la conçoit et la programme pour vous donner un vrai site publiable en quelques minutes.',
   'landing.placeholder':
     'par ex. Un site pour une boulangerie de quartier, avec ses pains emblématiques, ses prix et ses réservations…',
   'landing.creditHint': '{cost} crédit par génération · {signup} crédits offerts à l’inscription',
@@ -62,6 +62,16 @@ export const fr: Record<DictKey, string> = {
   'landing.showcaseSubtitle': 'Des sites créés avec Forge. Ouvrez-en un, ou clonez-le pour le faire vôtre.',
   'landing.showcaseClone': 'Cloner',
   'landing.showcaseCloning': 'Clonage…',
+  'landing.audience': 'Pour ceux qui n’ont pas d’équipe technique : commerçants, développeurs indépendants, designers, organisateurs d’événements — tous ceux qui veulent un vrai site en ligne, vite.',
+  'landing.primaryCta': 'Décrivez votre idée et commencez',
+  'landing.secondaryCta': 'Voir les tarifs',
+  'landing.showcaseOpen': 'Ouvrir le site',
+  'landing.pricingEyebrow': 'Tarifs',
+  'landing.pricingHeadline': 'Inscrivez-vous, recevez {credits} crédits offerts et essayez avant d’acheter',
+  'landing.pricingBody': 'Chaque génération ou modification coûte 1 crédit. Quand ils sont épuisés, achetez un pack à usage unique ou abonnez-vous au mois.',
+  'pricing.signupBonus': 'Recevez {credits} crédits offerts à l’inscription — sans carte bancaire',
+  'login.signupBonusTitle': 'Inscrivez-vous et recevez {credits} crédits',
+  'login.signupBonusBody': 'Crédités après vérification de votre e-mail : de quoi créer {credits} sites gratuitement.',
 
   // ---------- connexion / inscription ----------
   'login.login': 'Se connecter',

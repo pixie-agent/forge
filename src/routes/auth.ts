@@ -15,6 +15,14 @@ import {
 } from '../lib/auth'
 import { grantSignupCredits, grantSignupCreditsOnVerify, SIGNUP_CREDITS } from '../lib/credits'
 import { hashToken, newVerificationToken, sendVerificationEmail, verificationUrl } from '../lib/email'
+import {
+  acquisitionInsertColumns,
+  acquisitionInsertPlaceholders,
+  acquisitionValues,
+  parseAcquisition,
+  parseAcquisitionQuery,
+  type Acquisition,
+} from '../lib/acquisition'
 import { parseLang, type Lang } from '../lib/i18n'
 import { activityCookie, activityDay, logEvent, readActivityCookie, touchActivity } from '../lib/events'
 import { publicSiteOrigin } from '../lib/slug'
@@ -33,7 +41,7 @@ const RESEND_DAILY_MAX = 5
 const RESEND_IP_HOURLY_MAX = 20
 
 type AuthBody = { email?: string; password?: string }
-type RegisterBody = AuthBody & { idea?: string; lang?: string }
+type RegisterBody = AuthBody & { idea?: string; lang?: string; acquisition?: unknown }
 type ResendBody = AuthBody & { lang?: string }
 type VerifyBody = { token?: string }
 type PasswordBody = { currentPassword?: string; newPassword?: string }
@@ -119,6 +127,8 @@ app.post('/register', async (c) => {
   const password = String(body.password ?? '')
   const idea = String(body.idea ?? '').slice(0, 500)
   const lang = parseLang(body.lang)
+  // 注册来源(utm / referrer):字段不对 / 全空 → null,按「没有来源」建号,绝不让注册因此失败
+  const acquisition = parseAcquisition(body.acquisition)
   if (!EMAIL_RE.test(email)) return c.json({ error: '邮箱格式不正确' }, 400)
   if (password.length < 6) return c.json({ error: '密码至少 6 位' }, 400)
 
@@ -136,8 +146,11 @@ app.post('/register', async (c) => {
   //   - 注册不再预发积分/建会话,验证邮箱成功后才发放(见 /verify)
   try {
     await c.env.DB
-      .prepare('INSERT INTO users (id, email, password_hash, credits, email_verified) VALUES (?, ?, ?, 0, 0)')
-      .bind(id, email, await hashPassword(password))
+      .prepare(
+        `INSERT INTO users (id, email, password_hash, credits, email_verified${acquisitionInsertColumns(acquisition)})
+         VALUES (?, ?, ?, 0, 0${acquisitionInsertPlaceholders(acquisition)})`
+      )
+      .bind(id, email, await hashPassword(password), ...acquisitionValues(acquisition))
       .run()
   } catch (err) {
     // 并发注册同一邮箱:唯一索引冲突按「已注册」处理;其他错误(如漏迁移)照常 500
@@ -369,12 +382,50 @@ function readCookie(header: string | undefined, name: string): string | null {
   return m ? m[1] : null
 }
 
-/** 从 state 里安全取出透传的 idea(伪造/损坏的编码不应导致 500) */
-function decodeIdea(state: string, random: string): string {
+/**
+ * OAuth state:`<random>~<payload>`。
+ *
+ * random 是 hex 令牌(不含 '~'),所以按**第一个** '~' 切一定是安全的;payload 是
+ * encodeURIComponent(JSON) —— `[idea, acquisition]`。idea 里可以有 '~'、中文、任何字符,
+ * 因为不再在 payload 里找分隔符(早期格式是裸的 idea 文本,见下面的兼容分支)。
+ * acquisition 是 Acquisition(或 null),由 /api/auth/google?acq= 透传而来:整页跳转带不了 body。
+ */
+type OAuthState = { random: string; idea: string; acquisition: Acquisition | null }
+
+function encodeOAuthState(random: string, idea: string, acquisition: Acquisition | null): string {
+  // 全 null 的字段不进 JSON:state 越短越不容易撞上浏览器 / Google 的长度限制
+  const compact = acquisition
+    ? Object.fromEntries(Object.entries(acquisition).filter(([, v]) => v !== null))
+    : null
+  return `${random}~${encodeURIComponent(JSON.stringify([idea, compact]))}`
+}
+
+/**
+ * 从 state 里安全取出透传的 idea 与注册来源(伪造/损坏的编码不应导致 500)。
+ * 兼容早期格式 `<random>~<idea>`(裸的 idea,没有注册来源):按新格式解析失败时退回它。
+ */
+function decodeOAuthState(state: string): OAuthState {
+  const empty: OAuthState = { random: '', idea: '', acquisition: null }
+  const first = state.indexOf('~')
+  if (first < 0) return { ...empty, random: state }
+  const random = state.slice(0, first)
+  const payload = state.slice(first + 1)
   try {
-    return decodeURIComponent(state.slice(random.length + 1))
+    const parsed = JSON.parse(decodeURIComponent(payload))
+    if (Array.isArray(parsed)) {
+      return {
+        random,
+        idea: typeof parsed[0] === 'string' ? parsed[0] : '',
+        acquisition: parseAcquisition(parsed[1]),
+      }
+    }
   } catch {
-    return ''
+    // 不是新格式:按早期的裸 idea 解
+  }
+  try {
+    return { random, idea: decodeURIComponent(payload), acquisition: null }
+  } catch {
+    return { ...empty, random }
   }
 }
 
@@ -415,11 +466,13 @@ app.get('/google', async (c) => {
   if (!c.env.GOOGLE_CLIENT_ID || !c.env.GOOGLE_CLIENT_SECRET) {
     return c.json({ error: '未配置 Google 登录' }, 400)
   }
-  // state = 随机数 + '~' + 编码后的 idea;随机数存 HttpOnly cookie,回调时比对防 CSRF,
-  // idea 随 state 透传,登录成功后可原地续跑「登录后继续生成」
+  // state = 随机数 + '~' + 编码后的 idea + '~' + 编码后的注册来源;随机数存 HttpOnly cookie,
+  // 回调时比对防 CSRF;idea 随 state 透传,登录成功后可原地续跑「登录后继续生成」;
+  // 注册来源(utm / referrer)由登录页放在 ?acq= 上,整页跳转带不了 body,只能走 state
   const random = newToken()
   const idea = (c.req.query('idea') ?? '').slice(0, 500)
-  const state = `${random}~${encodeURIComponent(idea)}`
+  const acquisition = parseAcquisitionQuery(c.req.query('acq'))
+  const state = encodeOAuthState(random, idea, acquisition)
 
   const u = new URL(GOOGLE_AUTH_ENDPOINT)
   u.searchParams.set('client_id', c.env.GOOGLE_CLIENT_ID)
@@ -459,8 +512,10 @@ app.get('/google/callback', async (c) => {
 
   const code = c.req.query('code')
   const state = c.req.query('state') ?? ''
-  const random = state.split('~')[0]
-  const idea = decodeIdea(state, random)
+  const decoded = decodeOAuthState(state)
+  const random = decoded.random
+  const idea = decoded.idea
+  const acquisition = decoded.acquisition
   const cookieState = readCookie(c.req.header('Cookie'), OAUTH_STATE_COOKIE)
   if (c.req.query('error')) return googleFail(c, '已取消 Google 授权')
   if (!code || !random || !cookieState || random !== cookieState) {
@@ -512,8 +567,11 @@ app.get('/google/callback', async (c) => {
       const id = crypto.randomUUID()
       // 同注册:显式写 credits 与 email_verified,不靠 schema DEFAULT(老库的默认值改不动)
       await c.env.DB
-        .prepare("INSERT INTO users (id, email, password_hash, google_sub, credits, email_verified) VALUES (?, ?, '', ?, ?, 1)")
-        .bind(id, email, sub, SIGNUP_CREDITS)
+        .prepare(
+          `INSERT INTO users (id, email, password_hash, google_sub, credits, email_verified${acquisitionInsertColumns(acquisition)})
+           VALUES (?, ?, '', ?, ?, 1${acquisitionInsertPlaceholders(acquisition)})`
+        )
+        .bind(id, email, sub, SIGNUP_CREDITS, ...acquisitionValues(acquisition))
         .run()
       await grantSignupCredits(c.env.DB, id, SIGNUP_CREDITS).catch(() => {})
       row = { id, email, credits: SIGNUP_CREDITS, email_verified: 1 }

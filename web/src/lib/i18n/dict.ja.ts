@@ -45,7 +45,7 @@ export const ja: Record<DictKey, string> = {
   'landing.heroSep': '',
   'landing.heroHighlight': '公開できるサイトへ',
   'landing.subtitle':
-    '作りたいことを記述してください。AI が企画と実装を行い、ほどなく実際に動くページができあがります。そのまま公開して共有できます。',
+    'Forge は AI サイトジェネレーターです。やりたいことを一文で書くだけで、企画・デザイン・コーディングを行い、数分で実際に公開できるサイトを作成します。',
   'landing.placeholder': '例: 地域のベーカリーの公式サイト(看板メニュー・価格・予約方法を表示)…',
   'landing.creditHint': '1 回の生成で {cost} クレジット消費 · 登録すると {signup} クレジット進呈',
   'landing.start': '生成を開始',
@@ -60,6 +60,16 @@ export const ja: Record<DictKey, string> = {
   'landing.showcaseSubtitle': 'Forge で作られたサイト。開いて見るか、クローンして自分のサイトへ作り込みましょう。',
   'landing.showcaseClone': 'クローン',
   'landing.showcaseCloning': 'クローン中…',
+  'landing.audience': 'エンジニアのいない人のために:ショップオーナー、個人開発者、デザイナー、イベント主催者など、すばやくサイトを公開したいすべての人へ。',
+  'landing.primaryCta': 'アイデアを書いて始める',
+  'landing.secondaryCta': '料金を見る',
+  'landing.showcaseOpen': 'サイトを開く',
+  'landing.pricingEyebrow': '料金',
+  'landing.pricingHeadline': '登録で {credits} クレジット進呈。まず試してから購入',
+  'landing.pricingBody': '生成・修正 1 回で 1 クレジット。なくなったら買い切りパックか月額プランで追加できます。',
+  'pricing.signupBonus': '無料登録で {credits} クレジット進呈。カード登録不要',
+  'login.signupBonusTitle': '登録で {credits} クレジットをもらう',
+  'login.signupBonusBody': 'メール確認後に自動で付与されます。{credits} つのサイトを無料で作れます。',
 
   // ---------- ログイン / 新規登録 ----------
   'login.login': 'ログイン',

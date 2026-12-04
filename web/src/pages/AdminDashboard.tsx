@@ -501,6 +501,40 @@ function DashboardBody({ d, points }: { d: AdminDashboard; points: string[] }) {
             </div>
           </div>
         </div>
+
+        {/* 按注册来源(首次触达的 utm_source)分组:看哪个渠道带来注册、付费与收入;「(无来源)」= 老用户与直接打开 */}
+        <div className="mt-3 overflow-x-auto rounded-2xl border border-gray-800 bg-gray-900/40">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-gray-900 text-xs text-gray-500">
+              <tr>
+                <th className="px-4 py-2.5 font-medium">注册来源(utm_source)</th>
+                <th className="px-4 py-2.5 font-medium">注册</th>
+                <th className="px-4 py-2.5 font-medium">付费人数</th>
+                <th className="px-4 py-2.5 font-medium">转化率</th>
+                <th className="px-4 py-2.5 font-medium">累计收入</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-800">
+              {m.by_source.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-4 py-8 text-center text-xs text-gray-600">
+                    还没有注册用户
+                  </td>
+                </tr>
+              ) : (
+                m.by_source.map((r, i) => (
+                  <tr key={`${r.source ?? ''}-${i}`}>
+                    <td className="px-4 py-2.5 text-gray-300">{r.source ?? '(无来源)'}</td>
+                    <td className="px-4 py-2.5 tabular-nums text-gray-300">{fmtInt(r.users)}</td>
+                    <td className="px-4 py-2.5 tabular-nums text-emerald-400">{fmtInt(r.paying_users)}</td>
+                    <td className="px-4 py-2.5 tabular-nums text-gray-300">{fmtPct(r.conversion_rate)}</td>
+                    <td className="px-4 py-2.5 tabular-nums text-gray-300">{fmtMoney(r.revenue_minor)}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </Section>
 
       <Section title="质量与成本" desc="区间与顶部趋势窗口一致;成本来自 agent 上报的 job_usage">
@@ -577,6 +611,7 @@ function DashboardBody({ d, points }: { d: AdminDashboard; points: string[] }) {
           <li>付费转化(累计)= 有已支付订单的用户 ÷ 全部注册用户;30 日渗透 = 近 30 天付费用户 ÷ MAU。</li>
           <li>现金口径毛利 = 近 30 天已支付金额 − 近 30 天成本;消耗口径毛利 = 消耗积分按购买均价折算的收入 − 成本。</li>
           <li>留存分母是注册周 cohort;Dn 指注册后第 n 天当天有活跃行为,不是「n 天内任意一天」。</li>
+          <li>注册来源:用户第一次带着 utm_* 参数或外站 referrer 打开平台时记下(首次触达,之后不覆盖),注册时随请求写入;(无来源)= 上线前注册的老用户与直接打开的访客。</li>
         </ul>
       </Section>
     </>
