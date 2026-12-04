@@ -125,6 +125,19 @@ export interface DashboardMonetization {
   consumed_revenue_30d_minor: number
   cash_margin_30d_usd: number
   consumed_margin_30d_usd: number
+  /**
+   * 按注册来源(signup_source = 首次触达的 utm_source)分组的注册 / 付费 / 收入,注册数降序。
+   * source 为 null 表示没有来源(老用户、直接打开、非 utm 外站进来的一批);按累计口径,不随 days 变化。
+   */
+  by_source: DashboardSourceRow[]
+}
+
+export interface DashboardSourceRow {
+  source: string | null
+  users: number
+  paying_users: number
+  revenue_minor: number
+  conversion_rate: number | null
 }
 
 export interface DashboardQuality {
@@ -305,6 +318,7 @@ export async function buildDashboard(env: Env, requestedDays: number, requestedE
     byTypeRows,
     errorRows,
     cost30Row,
+    sourceRows,
   ] = await Promise.all([
     db
       .prepare(
@@ -525,6 +539,20 @@ export async function buildDashboard(env: Env, requestedDays: number, requestedE
         `SELECT COALESCE(SUM(cost_usd),0) AS total_usd FROM job_usage WHERE created_at >= ${since30} AND created_at < ${until}`
       )
       .first<{ total_usd: number }>(),
+    // 按注册来源分组(累计口径,不随 days 变化):signup_source 为 NULL 的单独一组。
+    // 付费人数与收入都按「已支付订单」算,与上面 paying_users / revenue_total 的口径一致。
+    db
+      .prepare(
+        `SELECT u.signup_source AS source,
+                COUNT(*) AS users,
+                COUNT(DISTINCT CASE WHEN o.status = 'paid' THEN o.user_id END) AS paying_users,
+                COALESCE(SUM(CASE WHEN o.status = 'paid' THEN o.amount_minor ELSE 0 END),0) AS revenue_minor
+           FROM users u
+           LEFT JOIN orders o ON o.user_id = u.id
+          GROUP BY u.signup_source
+          ORDER BY users DESC`
+      )
+      .all<{ source: string | null; users: number; paying_users: number; revenue_minor: number }>(),
   ])
 
   const snap = snapshot ?? {}
@@ -642,6 +670,19 @@ export async function buildDashboard(env: Env, requestedDays: number, requestedE
       }
     })
 
+  // ---------- 注册来源 ----------
+  const bySource: DashboardSourceRow[] = sourceRows.results.map((r) => {
+    const users = n(r.users)
+    const paying = n(r.paying_users)
+    return {
+      source: r.source,
+      users,
+      paying_users: paying,
+      revenue_minor: n(r.revenue_minor),
+      conversion_rate: ratio(paying, users),
+    }
+  })
+
   // ---------- 质量 ----------
   const runMs = runRows.results.map((r) => n(r.run_ms)).filter((v) => v > 0)
   const queueMs = queueRows.results.map((r) => n(r.ms)).filter((v) => v >= 0)
@@ -740,6 +781,7 @@ export async function buildDashboard(env: Env, requestedDays: number, requestedE
         (purchasedCreditsTotal > 0
           ? (consumedCredits30d * revenueTotalMinor) / purchasedCreditsTotal / 100
           : 0) - cost30Usd,
+      by_source: bySource,
     },
     quality: {
       jobs: n(qualityRaw.jobs),

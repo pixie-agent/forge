@@ -1488,13 +1488,34 @@ Index `idx_projects_featured(featured, featured_at)`.
 
 - `GET /api/showcase` (public): returns only `featured = 1` published projects with `published_version >= 1`,
   at most 12 by `featured_at DESC`; fields limited to `id/slug/name/description/tags/featured_at/updated_at`.
-- The homepage (`Landing.tsx`) renders 「精选案例」 between the example-ideas and pricing sections; when the list is empty the whole
-  block isn't rendered. The card cover is a **live preview** of the online site: `<iframe src="<slug>.app.1forgen.site/">` mounted at 400% size then
+- **Homepage layout (reworked 2026-12-04, conversion-oriented)** — `Landing.tsx` top to bottom:
+  1. **Hero**: a one-sentence definition of what Forge is (`landing.subtitle`) and who it is for (`landing.audience`), the idea
+     textarea, a gold primary button 「描述你的想法，立即开始」 (`landing.primaryCta`) and an outlined secondary button 「查看价格」
+     (`landing.secondaryCta`) that smooth-scrolls to `#pricing`. The primary button is **never disabled for an empty textarea** (it
+     focuses the input instead); it is only disabled while a request is in flight. Logged-out visitors who submit are sent to
+     `/login?idea=…` (register mode).
+  2. **Featured cases** (「精选案例」) come **directly after the hero** — before pricing — because real sites are the strongest proof
+     for a visitor who has never heard of the product. When the list is empty the whole block isn't rendered. Each card: live-preview
+     cover, name, two-line description, tags, an 「打开站点 ↗」 link and a bordered 「克隆」 button.
+  3. **Pricing block** (`<section id="pricing">`): headline 「注册即送 5 积分，先用再买」 (`landing.pricingHeadline`; the number is
+     `SIGNUP_CREDITS`, never hardcoded), one line explaining that a generation or edit costs 1 credit, then `<PricingSection />`
+     reading the live `GET /api/billing/plans` (3 packs + 2 subscriptions; nothing is hardcoded — the price source stays
+     `src/lib/plans.ts`), then CTAs to billing / the full pricing page.
+  The card cover is a **live preview** of the online site: `<iframe src="<slug>.app.1forgen.site/">` mounted at 400% size then
   `scale(0.25)` shrunk into an `aspect-[16/10]` box (equivalent to a 1200px-wide desktop viewport), with `loading="lazy"` so it loads
   only when scrolled near. There is no screenshot service, so live embedding is the only implementation where "content updates with
   the site"; the site itself is served by the server with `Content-Security-Policy: sandbox …` (opaque origin), so the embedded page
-  can't reach this page's origin. The card keeps only "name + one line of tags/description + clone"; clicking the cover opens the site
-  in a new tab.
+  can't reach this page's origin. Clicking the cover or 「打开站点」 opens the site in a new tab.
+- **The signup bonus is visible at every entry point**: the pricing block and `/pricing` both say 「免费注册即送 5 积分，无需信用卡」
+  (`pricing.signupBonus`); the login page shows a persistent 「注册即送 5 积分」 banner whenever the **register** tab is active
+  (`login.signupBonusTitle` / `login.signupBonusBody`). Email signup is two steps — email + password, then the verification link —
+  and the 5 credits are granted by the link (`SIGNUP_CREDITS`), not at account creation.
+- **Share-card metadata lives in `web/index.html`** (`og:title`, `og:description`, `og:type=website`, `og:site_name`,
+  `twitter:card=summary`). It is **static and Chinese**, and deliberately has **no `og:image` and no `og:url`**: there is no
+  1200×630 image asset yet (a broken `og:image` renders worse than none), and a hardcoded production URL baked into the one
+  `web/dist` shared with staging would make staging's share card point at production. To get link previews with a thumbnail later,
+  add the image and an absolute `og:image` URL in the same file. Crawler rendering was not verified against real scrapers — the tags
+  were only confirmed present in the built `web/dist/index.html`.
 
 ### 23.4 Cloning
 
@@ -1865,3 +1886,102 @@ carries the flag; the opt-out / opt-in round trip persists; a 10-minute job canc
 cancel on a settled job → `409`, no second event. **Not yet exercised on staging:** the `succeeded` path
 (commit callback needs the agent secret) and the Account-page switch UI in a browser — the former shares
 `notifyJobDone` with the two verified paths and sits behind the existing `changes = 1` guard in `commitJob`.
+
+## 28. Signup-source tracking: UTM and referrer at first touch (2026-12-04)
+
+Answers "which channel brings the users who actually pay" without adding an analytics service. Each user row stores
+where they **first** arrived from; the admin user list and the dashboard break signups, paying users and revenue
+down by it.
+
+### 28.1 Data layer
+
+`db/schema.migrate-acquisition.sql` adds six nullable `TEXT` columns to `users` and an index:
+
+```sql
+ALTER TABLE users ADD COLUMN signup_source   TEXT;
+ALTER TABLE users ADD COLUMN signup_medium   TEXT;
+ALTER TABLE users ADD COLUMN signup_campaign TEXT;
+ALTER TABLE users ADD COLUMN signup_content  TEXT;
+ALTER TABLE users ADD COLUMN signup_term     TEXT;
+ALTER TABLE users ADD COLUMN signup_referrer TEXT;
+CREATE INDEX IF NOT EXISTS idx_users_signup_source ON users(signup_source);
+```
+
+The same columns are in `db/schema.sql` (fresh databases). `NULL` everywhere means "no source": users registered
+before this shipped, and anyone who opened the site directly. Scripts: `db:migrate:acquisition:staging` /
+`db:migrate:acquisition:remote`. **Migrate before deploying the Worker** — the INSERT below names the new columns,
+so an unmigrated database makes both registration paths fail with `no such column`.
+
+### 28.2 Capture: first touch, in the browser
+
+`web/src/lib/acquisition.ts`; the key is `localStorage.forge_acquisition`. `captureAcquisition()` runs once per
+page load from `main.tsx`, **before React mounts** — a promo link may land straight on `/login?idea=…`, and that
+is the only load before the register request.
+
+- Stored only when the URL carries any `utm_source / utm_medium / utm_campaign / utm_content / utm_term`, **or**
+  `document.referrer` is a different origin. A direct open or an in-app navigation stores nothing — an empty record
+  would otherwise claim the slot and block the real first touch that arrives later.
+- **Never overwritten.** The first stored value wins even if the visitor later arrives with different UTM
+  parameters: the question is where the user came from originally, not which link they clicked last before signing up.
+- localStorage unavailable (private mode): silently skipped, registration proceeds without a source.
+
+### 28.3 Registration: two paths, one sanitizer
+
+- **Email signup**: `Login.tsx` reads the stored record and sends it as `acquisition` in the `POST /api/auth/register`
+  body (the key is omitted when there is nothing stored).
+- **Google**: the login page puts it on the `?acq=` query parameter of `/api/auth/google` (a full-page redirect has
+  no body) as the **raw JSON string**, encoded once by `URLSearchParams`. The Worker moves it into the OAuth `state`
+  and reads it back in the callback, so a brand-new Google user gets the same six columns. Do not pre-encode the
+  value in `acquisitionQuery()` — double encoding makes the server's `JSON.parse` fail and the source is dropped
+  silently.
+
+OAuth `state` is now `<random>~<payload>` where `payload = encodeURIComponent(JSON.stringify([idea, acquisition]))`.
+The split is on the **first** `~`: `random` is hex and never contains one, and the idea — which may contain `~`, CJK
+or anything else — is inside the JSON payload rather than after a delimiter. The older `<random>~<idea>` format still
+decodes (bare idea, no acquisition), so links issued before this change keep working.
+
+`src/lib/acquisition.ts` is the single gate in front of the database for both paths. `parseAcquisition()` drops
+non-object input, strips control characters, truncates each UTM field to 200 characters and the referrer to 500, and
+accepts a referrer only if it parses as an `http(s)` URL; an all-empty record becomes `null`. These values are
+rendered in the admin console, so the shape is enforced before they are stored. `acquisitionInsertColumns()`,
+`acquisitionInsertPlaceholders()` and `acquisitionValues()` build the column list, the `?` list and the bound values
+together for the two `INSERT INTO users` statements (register, and the Google callback's new-user branch) — when
+there is no source all three return empty and the SQL keeps its original shape.
+
+### 28.4 Admin console
+
+- `GET /api/admin/users` and `/api/admin/users/:id` return the six `signup_*` fields.
+- The user list (`/admin/users`) has a 「来源」 column between 「产物」 and 「注册」 showing `signup_source /
+  signup_medium` (「—」 when empty), with the full referrer in the cell's `title`. The user detail page shows
+  来源 / 媒介 / 活动 / 引荐页 when any of them is set. These pages stay Chinese, outside the UI dictionaries.
+- `GET /api/admin/dashboard`: `monetization.by_source[]` = `{ source, users, paying_users, revenue_minor,
+  conversion_rate }` grouped by `signup_source`, ordered by signups descending, with `source: null` for the
+  no-source group. Paid orders only (`orders.status = 'paid'`), paying users counted `DISTINCT`; the groups sum to
+  the global paying-user count and revenue. The 「商业化」 section of `/admin/dashboard` renders it as a table
+  (来源 / 注册 / 付费人数 / 转化率 / 累计收入) below the subscription and credit-economy cards, and 「口径说明」
+  has a matching definition line.
+
+### 28.5 Rollout and limits
+
+```bash
+# 1) migrate first (both environments)
+npm run db:migrate:acquisition:staging
+npm run db:migrate:acquisition:remote
+# 2) then deploy the Worker (the web bundle ships with it)
+npm run typecheck && npm run build && npm run deploy:staging
+```
+
+- Attribution is per **user**, not per session or per order: a returning user's later purchases stay credited to
+  their first touch. There is no last-touch or multi-touch model.
+- Only `signup_source` groups the dashboard. A user whose record has a referrer but no `utm_source` lands in the
+  no-source group even though `signup_referrer` is populated.
+- A cross-device journey (sees the promo post on a phone, signs up on a laptop) is not attributed: the record lives
+  in one browser's localStorage and is not tied to the link.
+- Users arriving with UTM parameters on a subdomain or a custom domain of a **generated site** (not the platform
+  origin) are not captured: each origin has its own localStorage and `main.tsx` only runs on the platform.
+- Verified locally (2026-12-04): migration on a populated local D1 and on a fresh `schema.sql` database; capture,
+  no-overwrite and no-store-on-direct-open in a real browser; register with and without a source; junk input
+  dropped; the Google `state` round trip (idea containing `~` and CJK) and the legacy format; `by_source` sums
+  against seeded paid and pending orders; the two admin pages rendered. **Not exercised:** a real Google OAuth
+  callback (needs production client credentials) — the new-user `INSERT` was verified by running the identical
+  statement against local D1.

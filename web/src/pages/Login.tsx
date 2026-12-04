@@ -5,6 +5,7 @@ import EnvBadge from '../components/EnvBadge'
 import LangToggle from '../components/LangToggle'
 import PublicFooter from '../components/PublicFooter'
 import { api } from '../lib/api'
+import { acquisitionBody, acquisitionQuery } from '../lib/acquisition'
 import { SIGNUP_CREDITS } from '../lib/billing'
 import { getActiveLang, useI18n } from '../lib/i18n'
 import { clearPendingClone, savePendingClone } from '../lib/pendingClone'
@@ -68,9 +69,10 @@ export default function Login() {
     try {
       if (mode === 'register') {
         // 注册只建号、不发积分、不建会话;验证邮件发出后由用户点链接完成验证
+        // acquisition:首次触达的 utm / referrer(见 lib/acquisition.ts),没有来源时不带这个键
         const data = await api<{ user: User; verificationSent: boolean }>('/api/auth/register', {
           method: 'POST',
-          body: { email, password, idea, lang: getActiveLang() },
+          body: { email, password, idea, lang: getActiveLang(), acquisition: acquisitionBody() },
         })
         setPending({ email: data.user.email, sent: data.verificationSent })
         setBusy(false)
@@ -111,6 +113,16 @@ export default function Login() {
       setBusy(false)
     }
   }
+
+  /**
+   * Google 登录是整页跳转,带不了 body:idea 与注册来源(首次触达的 utm / referrer,见 lib/acquisition.ts)
+   * 都放在 query 上,服务端把它们塞进 OAuth state 带回来。没有来源时不带 acq 参数。
+   */
+  const acqJson = acquisitionQuery()
+  const googleParams = new URLSearchParams()
+  if (idea) googleParams.set('idea', idea)
+  if (acqJson) googleParams.set('acq', acqJson)
+  const googleHref = `/api/auth/google${googleParams.size ? `?${googleParams}` : ''}`
 
   return (
     <div className="flex min-h-screen flex-col bg-gray-950 text-gray-100">
@@ -177,6 +189,16 @@ export default function Login() {
               ))}
             </div>
 
+            {/* 从首页 / 社交渠道来的访客第一眼就要看到「注册有送」:横幅常驻,不藏在按钮文字里 */}
+            {mode === 'register' && (
+              <div className="mb-4 rounded-lg border border-indigo-500/40 bg-indigo-500/10 px-3 py-2.5 text-left">
+                <p className="text-sm font-medium text-indigo-300">{t('login.signupBonusTitle', { credits: SIGNUP_CREDITS })}</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-gray-400">
+                  {t('login.signupBonusBody', { credits: SIGNUP_CREDITS })}
+                </p>
+              </div>
+            )}
+
             {idea && (
               <p className="mb-3 rounded-lg bg-indigo-500/10 px-3 py-2 text-xs text-indigo-300">
                 {t('login.continueIdea', { idea })}
@@ -193,8 +215,7 @@ export default function Login() {
 
             {googleEnabled && (
               <>
-                <a
-                  href={`/api/auth/google${idea ? `?idea=${encodeURIComponent(idea)}` : ''}`}
+                <a href={googleHref}
                   className="flex w-full items-center justify-center gap-2 rounded-xl border border-gray-700 bg-white py-2 text-sm font-medium text-gray-800 hover:bg-gray-100"
                 >
                   <GoogleMark />

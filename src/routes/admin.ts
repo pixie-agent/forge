@@ -809,7 +809,9 @@ app.get('/users', async (c) => {
 
   const { results } = await c.env.DB
     .prepare(
-      `SELECT u.id, u.email, u.credits, u.created_at, ${USER_USAGE_COLUMNS}, ${USER_PLAN_COLUMNS}
+      `SELECT u.id, u.email, u.credits, u.created_at,
+              u.signup_source, u.signup_medium, u.signup_campaign, u.signup_content, u.signup_term, u.signup_referrer,
+              ${USER_USAGE_COLUMNS}, ${USER_PLAN_COLUMNS}
        FROM users u
        ${where}
        ORDER BY last_active_at DESC
@@ -826,7 +828,12 @@ app.get('/users', async (c) => {
 app.get('/users/:id', async (c) => {
   const id = c.req.param('id')
   const user = await c.env.DB
-    .prepare(`SELECT u.id, u.email, u.credits, u.created_at, ${USER_USAGE_COLUMNS}, ${USER_PLAN_COLUMNS} FROM users u WHERE u.id = ?`)
+    .prepare(
+      `SELECT u.id, u.email, u.credits, u.created_at,
+              u.signup_source, u.signup_medium, u.signup_campaign, u.signup_content, u.signup_term, u.signup_referrer,
+              ${USER_USAGE_COLUMNS}, ${USER_PLAN_COLUMNS}
+       FROM users u WHERE u.id = ?`
+    )
     .bind(id)
     .first()
   if (!user) return c.json({ error: '用户不存在' }, 404)

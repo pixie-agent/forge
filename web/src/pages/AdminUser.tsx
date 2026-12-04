@@ -197,6 +197,24 @@ export default function AdminUser() {
                   <span>最近活跃:{formatTime(user.last_active_at)}</span>
                 </div>
               </div>
+
+              {/* 注册来源:首次触达的 utm_* 与外站 referrer(见 db/schema.migrate-acquisition.sql);老用户没有 */}
+              {(user.signup_source || user.signup_medium || user.signup_campaign || user.signup_referrer) && (
+                <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 rounded-lg border border-gray-800 bg-gray-950 px-3 py-2 font-mono text-xs text-gray-400">
+                  <span>
+                    来源 <span className="text-gray-200">{user.signup_source ?? '—'}</span>
+                  </span>
+                  <span>
+                    媒介 <span className="text-gray-200">{user.signup_medium ?? '—'}</span>
+                  </span>
+                  <span>
+                    活动 <span className="text-gray-200">{user.signup_campaign ?? '—'}</span>
+                  </span>
+                  <span>
+                    引荐页 <span className="text-gray-200">{user.signup_referrer ?? '—'}</span>
+                  </span>
+                </div>
+              )}
               <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
                 {usage.map(([label, value]) => (
                   <div key={label} className="rounded-xl border border-gray-800 bg-gray-950 px-3 py-2">

@@ -326,6 +326,13 @@ export interface AdminUser {
   /** 后台赠送的那一条(没有为 null);`manual_period_end` 为 null = 永久 */
   manual_plan?: 'plan_plus' | 'plan_pro' | null
   manual_period_end?: string | null
+  /** 注册来源(首次触达的 utm_* / referrer);老用户与没有来源的为 null */
+  signup_source?: string | null
+  signup_medium?: string | null
+  signup_campaign?: string | null
+  signup_content?: string | null
+  signup_term?: string | null
+  signup_referrer?: string | null
   /** 用户自己的付费订阅档位(没有为 null),用来提示「用户已经买了」 */
   paid_plan?: 'plan_plus' | 'plan_pro' | null
 }
@@ -584,6 +591,16 @@ export interface AdminDashboardMonetization {
   consumed_revenue_30d_minor: number
   cash_margin_30d_usd: number
   consumed_margin_30d_usd: number
+  /** 按注册来源(signup_source)分组,注册数降序;source 为 null = 没有来源 */
+  by_source: AdminDashboardSourceRow[]
+}
+
+export interface AdminDashboardSourceRow {
+  source: string | null
+  users: number
+  paying_users: number
+  revenue_minor: number
+  conversion_rate: number | null
 }
 
 export interface AdminDashboardQuality {

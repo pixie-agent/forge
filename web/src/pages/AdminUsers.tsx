@@ -226,6 +226,7 @@ export default function AdminUsers() {
                   <th className="px-4 py-2.5 font-medium">成功 / 失败</th>
                   <th className="px-4 py-2.5 font-medium">近 7 天</th>
                   <th className="px-4 py-2.5 font-medium">产物</th>
+                  <th className="px-4 py-2.5 font-medium">来源</th>
                   <th className="px-4 py-2.5 font-medium">注册</th>
                   <th className="px-4 py-2.5 font-medium">最近活跃</th>
                 </tr>
@@ -278,6 +279,17 @@ export default function AdminUsers() {
                     </td>
                     <td className="px-4 py-2.5 text-gray-400">{u.jobs_7d}</td>
                     <td className="px-4 py-2.5 text-gray-400">{formatBytes(u.bytes_total)}</td>
+                    {/* 注册来源:首次触达的 utm_source / utm_medium;老用户与直接打开的没有 */}
+                    <td className="px-4 py-2.5 text-xs text-gray-500" title={u.signup_referrer ?? undefined}>
+                      {u.signup_source || u.signup_medium ? (
+                        <>
+                          <span className="text-gray-300">{u.signup_source ?? '—'}</span>
+                          {u.signup_medium && <span className="ml-1 text-gray-500">/ {u.signup_medium}</span>}
+                        </>
+                      ) : (
+                        <span className="text-gray-600">—</span>
+                      )}
+                    </td>
                     <td className="px-4 py-2.5 text-xs text-gray-600">{formatTime(u.created_at)}</td>
                     <td className="px-4 py-2.5 text-xs text-gray-600">{formatTime(u.last_active_at)}</td>
                   </tr>

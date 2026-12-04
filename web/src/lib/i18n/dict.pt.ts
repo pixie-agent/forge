@@ -45,7 +45,7 @@ export const pt: Record<DictKey, string> = {
   'landing.heroSep': ' ',
   'landing.heroHighlight': 'um site pronto para publicar',
   'landing.subtitle':
-    'Descreva o que você quer. A IA planeja e escreve o código e, poucos instantes depois, você recebe uma página real e funcional para publicar e compartilhar.',
+    'Forge é um criador de sites com IA: descreva sua ideia em uma frase e ele planeja, desenha e programa um site real e publicável para você em minutos.',
   'landing.placeholder': 'ex.: um site para uma padaria de bairro, com os pães da casa, preços e reservas…',
   'landing.creditHint': '{cost} crédito por geração · {signup} créditos grátis ao se cadastrar',
   'landing.start': 'Começar a gerar',
@@ -60,6 +60,16 @@ export const pt: Record<DictKey, string> = {
   'landing.showcaseSubtitle': 'Sites criados com Forge. Abra um ou clonar para fazer do seu jeito.',
   'landing.showcaseClone': 'Clonar',
   'landing.showcaseCloning': 'Clonando…',
+  'landing.audience': 'Para quem não tem equipe técnica: donos de lojas, desenvolvedores independentes, designers, organizadores de eventos — qualquer pessoa que queira um site real no ar, rápido.',
+  'landing.primaryCta': 'Descreva sua ideia e comece',
+  'landing.secondaryCta': 'Ver preços',
+  'landing.showcaseOpen': 'Abrir site',
+  'landing.pricingEyebrow': 'Preços',
+  'landing.pricingHeadline': 'Cadastre-se, ganhe {credits} créditos grátis e experimente antes de comprar',
+  'landing.pricingBody': 'Cada geração ou edição custa 1 crédito. Quando acabarem, compre um pacote avulso ou assine mensalmente.',
+  'pricing.signupBonus': 'Ganhe {credits} créditos grátis ao se cadastrar — sem cartão',
+  'login.signupBonusTitle': 'Cadastre-se e ganhe {credits} créditos',
+  'login.signupBonusBody': 'Creditados após verificar seu e-mail — dá para criar {credits} sites de graça.',
 
   // ---------- login ----------
   'login.login': 'Entrar',

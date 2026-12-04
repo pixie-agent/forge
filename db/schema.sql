@@ -15,8 +15,19 @@ CREATE TABLE IF NOT EXISTS users (
   notify_job_done INTEGER NOT NULL DEFAULT 1,
   -- 最近活跃时间(UTC);登录后只看不生成也能算进 DAU/流失,见 db/schema.migrate-analytics.sql
   last_active_at TEXT,
+  -- 注册来源(见 db/schema.migrate-acquisition.sql):首次触达的 utm_* 与 document.referrer。
+  -- 全部允许 NULL —— 老用户、以及既无 utm 也非外站进来的用户没有来源可记。
+  signup_source   TEXT,
+  signup_medium   TEXT,
+  signup_campaign TEXT,
+  signup_content  TEXT,
+  signup_term     TEXT,
+  signup_referrer TEXT,
   created_at    TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- 用户大盘按 signup_source 分组统计注册 / 付费 / 收入
+CREATE INDEX IF NOT EXISTS idx_users_signup_source ON users(signup_source);
 
 CREATE TABLE IF NOT EXISTS sessions (
   token      TEXT PRIMARY KEY,

@@ -15,7 +15,7 @@ export default function Pricing() {
       <main className="mx-auto w-full max-w-4xl flex-1 px-3 py-8 sm:px-4 sm:py-10">
         <h1 className="text-2xl font-semibold">{t('pricing.title')}</h1>
         <p className="mt-2 max-w-2xl text-sm text-gray-400">{t('pricing.subtitle')}</p>
-        <p className="mt-2 text-xs text-indigo-300">{t('pricing.included', { credits: SIGNUP_CREDITS })}</p>
+        <p className="mt-2 text-sm text-indigo-300">{t('pricing.signupBonus', { credits: SIGNUP_CREDITS })}</p>
 
         <div className="mt-6 rounded-2xl border border-gray-800 bg-gray-900/40 p-4 sm:mt-8 sm:p-6">
           <PricingSection />

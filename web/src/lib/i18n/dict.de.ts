@@ -47,7 +47,7 @@ export const de: Record<DictKey, string> = {
   'landing.heroSep': ' ',
   'landing.heroHighlight': 'einer Website, die live gehen kann',
   'landing.subtitle':
-    'Beschreiben Sie, was Sie möchten. Die KI plant und programmiert es, und kurz darauf erhalten Sie eine echte, funktionierende Seite, die Sie veröffentlichen und teilen können.',
+    'Forge ist ein KI-Website-Builder: Beschreiben Sie Ihre Idee in einem Satz – er plant, gestaltet und programmiert daraus in wenigen Minuten eine echte, veröffentlichbare Website.',
   'landing.placeholder': 'z. B. Eine Website für eine Bäckerei im Viertel, mit typischen Broten, Preisen und Reservierung…',
   'landing.creditHint': '{cost} Guthaben pro Generierung · {signup} Gratisguthaben bei der Registrierung',
   'landing.start': 'Generierung starten',
@@ -62,6 +62,16 @@ export const de: Record<DictKey, string> = {
   'landing.showcaseSubtitle': 'Mit Forge gebaute Websites. Öffnen Sie eine – oder klonen Sie sie und machen Sie sie zu Ihrer.',
   'landing.showcaseClone': 'Klonen',
   'landing.showcaseCloning': 'Wird geklont…',
+  'landing.audience': 'Für alle ohne eigenes Technik-Team: Ladeninhaber, Indie-Entwickler, Designer, Veranstalter – alle, die schnell eine echte Website online brauchen.',
+  'landing.primaryCta': 'Idee beschreiben und loslegen',
+  'landing.secondaryCta': 'Preise ansehen',
+  'landing.showcaseOpen': 'Website öffnen',
+  'landing.pricingEyebrow': 'Preise',
+  'landing.pricingHeadline': 'Registrieren, {credits} Gratis-Guthaben erhalten und zuerst ausprobieren',
+  'landing.pricingBody': 'Jede Generierung oder Änderung kostet 1 Guthaben. Sind sie aufgebraucht, kaufen Sie ein Einmal-Paket oder abonnieren monatlich.',
+  'pricing.signupBonus': '{credits} Gratis-Guthaben bei der Registrierung — ohne Kreditkarte',
+  'login.signupBonusTitle': 'Registrieren und {credits} Guthaben erhalten',
+  'login.signupBonusBody': 'Wird nach der Bestätigung Ihrer E-Mail gutgeschrieben — genug für {credits} Websites kostenlos.',
 
   // ---------- Anmeldung / Registrierung ----------
   'login.login': 'Anmelden',
