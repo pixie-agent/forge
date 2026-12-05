@@ -4,8 +4,18 @@ import type { AppEnv } from '../types'
 import { requireUser } from '../lib/auth'
 import { JOB_COST } from '../lib/credits'
 import { logEvent } from '../lib/events'
-import { CREDIT_PACKS, SUBSCRIPTION_PLANS, CURRENCY, findPack, findPlan } from '../lib/plans'
 import {
+  CREDIT_PACKS,
+  PACK_PROMO,
+  SUBSCRIPTION_PLANS,
+  CURRENCY,
+  activePackPromo,
+  checkoutDiscountCode,
+  findPack,
+  findPlan,
+} from '../lib/plans'
+import {
+  CreemDiscountRejectedError,
   creemCheckoutReady,
   creemCreateCheckout,
   creemProductId,
@@ -33,7 +43,12 @@ app.get('/plans', (c) => {
     currency: CURRENCY,
     /** 每个任务的积分价,前端据此算「这个包能生成多少次」 */
     jobCost: JOB_COST,
-    packs: CREDIT_PACKS,
+    // 优惠期内,被优惠的充值包多一个可选字段 `promo`;其余档位与优惠结束后都没有这个字段,
+    // 所以响应结构向后兼容(旧前端忽略未知字段),优惠结束后自动恢复成原样、无需重新部署
+    packs: CREDIT_PACKS.map((pack) => {
+      const promo = activePackPromo(pack.id)
+      return promo ? { ...pack, promo } : pack
+    }),
     plans: SUBSCRIPTION_PLANS,
     /** 支付通道是否已开通(密钥与商品映射就绪)。未开通时前端禁用结账按钮并显示说明 */
     checkoutReady: creemCheckoutReady(c.env),
@@ -123,15 +138,36 @@ app.post('/checkout', async (c) => {
   const user = c.get('user')
   const base = (c.env.PUBLIC_BASE_URL || new URL(c.req.url).origin).replace(/\/+$/, '')
   try {
-    const { checkoutUrl } = await creemCreateCheckout(c.env, {
+    // 限时优惠:只在优惠期内、且只对被优惠的那个充值包带折扣码(见 src/lib/plans.ts 的 PACK_PROMO)。
+    // Creem 对无效 / 过期的折扣码会直接拒绝结账(400 / 404),所以这里绝不带一个已过期的码。
+    // 只对被优惠的那个充值包带码:别的充值包 / 订阅带了这个码会被 Creem 以「不适用于该商品」拒绝
+    const discountCode = kind === 'pack' && id === PACK_PROMO.packId ? checkoutDiscountCode() : ''
+    const checkoutInput = {
       productId,
-      requestId: crypto.randomUUID(),
       userId: user.id,
       email: user.email,
       successUrl: `${base}/billing?checkout=success`,
-    })
-    await logEvent(c.env.DB, user.id, 'checkout_start', { kind, id })
-    return c.json({ url: checkoutUrl })
+    }
+    try {
+      // 折扣码还没在门店建好时 Creem 会拒绝带码的请求:退回原价重试一次,保证这个包买得了。
+      // 这是保护而不是优惠 —— 折扣码没建好就不该部署本功能(接口此时仍会显示优惠价)。
+      const { checkoutUrl } = await creemCreateCheckout(c.env, {
+        ...checkoutInput,
+        requestId: crypto.randomUUID(),
+        ...(discountCode ? { discountCode } : {}),
+      })
+      await logEvent(c.env.DB, user.id, 'checkout_start', { kind, id, ...(discountCode ? { promo: discountCode } : {}) })
+      return c.json({ url: checkoutUrl })
+    } catch (err) {
+      // 只有 Creem 明确因折扣码拒绝时才退回原价(折扣码没建好 / 已失效);其它错误照常向上抛。
+      // ⚠️ 这是**保护**而不是优惠:此时用户在页面上看到的是优惠价,结账页却是原价。
+      // 折扣码没在门店建好之前不应该部署这个功能 —— 这条日志出现就说明配置没到位。
+      if (!(err instanceof CreemDiscountRejectedError)) throw err
+      console.error(`creem 折扣码被拒,退回原价结账(code=${discountCode}):${err.message}`)
+      const { checkoutUrl } = await creemCreateCheckout(c.env, { ...checkoutInput, requestId: crypto.randomUUID() })
+      await logEvent(c.env.DB, user.id, 'checkout_start', { kind, id, promo: 'fallback' })
+      return c.json({ url: checkoutUrl })
+    }
   } catch (err) {
     console.error('创建 Creem 结账失败', err)
     return c.json({ error: err instanceof Error ? err.message : '创建结账失败' }, 502)

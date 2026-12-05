@@ -154,6 +154,8 @@ export const ja: Record<DictKey, string> = {
   'billing.generationsHint': '約 {count} 回生成できます',
   'billing.badge.popular': '人気',
   'billing.badge.bestValue': '最もお得',
+  'billing.promo.badge': '期間限定 {percent}% オフ',
+  'billing.promo.endsOn': 'オファーは {date} まで',
   'billing.currentPlan': '現在のプラン',
   'billing.plan.free': '無料',
   'billing.plan.plus': 'Plus',

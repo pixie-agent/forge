@@ -1205,6 +1205,29 @@ Pricing rationale: the marginal cost of one generation ≈ **$0.06–0.15** (LLM
 - The user must provide: a Creem account and product creation (registered by the platform operator, unrelated to end users), webhook endpoint registration, writing `CREEM_API_KEY` / `CREEM_WEBHOOK_SECRET`.
 - Optional enhancements: show subscription status on the billing page (data already in the `subscriptions` table), a customer self-service portal link (Creem hosted customer portal), an invoice download entry.
 
+### 20.9 Limited-Time Promo on a Credit Pack (2026-12-05)
+
+A time-boxed discount on **one** credit pack, delivered as a **Creem discount code**. The configuration lives in one place — `PACK_PROMO` in `src/lib/plans.ts` (the target pack, the discount code, the percentage, and the deadline). The first run discounts `pack_20` ($9.00 → $4.50, 50% off) until **`2026-12-12T00:00:00Z` (UTC) = 2026-12-12 08:00 Beijing time (UTC+8)**.
+
+**Why a discount code and not a second $4.50 product**: the checkout amount is decided by Creem's catalog, so both approaches need something created in the Creem console first. A second product would have to be swapped in and out of `CREEM_PRODUCTS`, i.e. two config changes and two deploys; a discount code needs only an extra field on the checkout request, gated by the clock in the Worker, so the promo ends **without a redeploy**.
+
+**Behaviour**:
+
+- `GET /api/billing/plans` adds an **optional `promo` field** (`{ priceMinor, percentOff, endsAt }`) to the discounted pack, and only while the promo is running. Every other pack, every subscription, and the response after the deadline are byte-for-byte what they were before, so the endpoint stays backward compatible and the page reverts to its old look with no empty badge or countdown left behind.
+- `POST /api/billing/checkout` sends `discount_code` only for the discounted pack and only before the deadline.
+- `PackPrice` (`web/src/components/PackPrice.tsx`) renders the row for both the homepage pricing block and `/billing`: promo price, struck-through original, a percent badge and the end date (shown in the visitor's own time zone). A tab left open across the deadline reverts on its own; all copy is in the dictionaries (`billing.promo.badge` / `billing.promo.endsOn`).
+- Credits granted are unchanged — the webhook still takes the credit count from the local catalog.
+- The webhook records the **amount actually paid**: with a discount code Creem keeps `order.amount` at the pre-discount price and reports the charge in `order.amount_paid`, so `orders.amount_minor` now prefers `amount_paid`. The reconciliation warning expects the promo price for orders carrying `discount_amount`, so a discounted order no longer looks like catalog drift.
+- Local tests: `node --test scripts/verify/promo.test.ts scripts/verify/creem-discount.test.ts` (Node's built-in runner, no dependency) cover the price, the deadline boundary, which packs get the code, and the rejection classifier that gates the full-price retry.
+
+**Creem facts this relies on** (verified against the test store on 2026-12-05):
+
+- A checkout created with `discount_code` shows exactly the discounted price, with the original struck through.
+- **An invalid, expired, or non-applicable discount code makes Creem reject the whole checkout request** (`404 Discount not found` / `400 Discount cannot be applied to the product.`) instead of falling back to full price. Two consequences: the Worker never sends a code once the deadline has passed, and if the code is rejected anyway (it was never created in the live store) the checkout route retries once at full price and logs an error. That retry keeps the pack purchasable but is a **safeguard, not the promo working**: the page would show $4.50 while the checkout page charges $9.00.
+- A discount's `expiry_date` must be in the future when it is created.
+
+**Setup step in the Creem console (cannot be done from the repository)**: before deploying this to an environment, create a discount code in that environment's store with the code from `PACK_PROMO.discountCode`, type percentage, the configured percentage, and apply it to that store's `pack_20` product only; set its expiry to the same deadline. The Worker cannot see whether the code exists, so a missing code is only detectable as the `creem 折扣码被拒` error log above, or by creating a checkout and checking its `discount` object.
+
 ## 21. Model Configuration and Usage Observability (2026-10-21)
 
 Goal: move "which model, at what price, running how long, whether the review round is on" out of **environment variables in the deploy command** and into admin-managed runtime data, and make every job's real cost **attributable by model/config**.

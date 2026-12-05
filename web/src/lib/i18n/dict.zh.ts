@@ -155,6 +155,8 @@ export const zh = {
   'billing.generationsHint': '约可生成 {count} 次',
   'billing.badge.popular': '最受欢迎',
   'billing.badge.bestValue': '最划算',
+  'billing.promo.badge': '限时 {percent}% 折扣',
+  'billing.promo.endsOn': '优惠至 {date}',
   'billing.currentPlan': '当前套餐',
   'billing.plan.free': '免费',
   'billing.plan.plus': 'Plus',

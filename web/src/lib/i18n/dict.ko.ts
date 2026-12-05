@@ -156,6 +156,8 @@ export const ko: Record<DictKey, string> = {
   'billing.generationsHint': '약 {count}회 생성 가능',
   'billing.badge.popular': '인기',
   'billing.badge.bestValue': '가장 알찬',
+  'billing.promo.badge': '기간 한정 {percent}% 할인',
+  'billing.promo.endsOn': '{date}까지',
   'billing.currentPlan': '현재 플랜',
   'billing.plan.free': '무료',
   'billing.plan.plus': 'Plus',

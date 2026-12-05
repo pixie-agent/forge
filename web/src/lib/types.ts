@@ -428,13 +428,27 @@ export interface AdminUserDetail {
 
 // ─────────────────────────── 计费(见 docs/FORGE2.md §20)───────────────────────────
 
-/** 一次性充值包。价格是**占位值**,阶段四接入 MoR 时以对方后台商品为准(服务端 src/lib/plans.ts) */
+/** 限时优惠(挂在被优惠的充值包上)。数字全部来自接口,前端不写死;`endsAt` 是 UTC 的 ISO 时间 */
+export interface PackPromo {
+  /** 优惠价(美分),如 $4.50 → 450 */
+  priceMinor: number
+  /** 折扣百分比,如 50 表示 5 折 */
+  percentOff: number
+  /** 截止时间(ISO 8601,UTC);到达后服务端不再下发 `promo`,页面自动恢复原价 */
+  endsAt: string
+}
+
+/**
+ * 一次性充值包。价格是**占位值**,阶段四接入 MoR 时以对方后台商品为准(服务端 src/lib/plans.ts)。
+ * `promo` 是可选字段:只在优惠期内、且只出现在被优惠的那个档位上。
+ */
 export interface CreditPack {
   id: string
   credits: number
-  /** 最小货币单位(美分):$9.00 → 900 */
+  /** 最小货币单位(美分):$9.00 → 900。有 `promo` 时这是被划掉的原价 */
   priceMinor: number
   badge: 'popular' | 'bestValue' | ''
+  promo?: PackPromo
 }
 
 /** 按月订阅档位:每月自动到账 creditsPerPeriod 分,可随时取消 */
