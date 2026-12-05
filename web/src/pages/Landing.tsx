@@ -24,6 +24,62 @@ const EXAMPLE_KEYS: DictKey[] = [
 /** 价格区块的 id:副按钮「查看价格」滚到这里,与 PublicHeader 的 /pricing#pricing 链接对齐 */
 const PRICING_ANCHOR_ID = 'pricing'
 
+/** 精选案例截图的存放位置(scripts/showcase-thumbnails.mjs 生成,文件名就是项目 slug) */
+function showcaseThumb(slug: string): string {
+  return `/showcase/${encodeURIComponent(slug)}.webp`
+}
+
+/**
+ * 精选案例的封面:线上站点的真实截图。
+ *
+ * 截图在 web/public/showcase/<slug>.webp,由 scripts/showcase-thumbnails.mjs 从线上站点截取。
+ * 首屏只下载几张几十 KB 的小图,不再为每张卡片加载一个完整应用 —— 那既慢,又不稳定:
+ * 站点脚本执行完之前 iframe 是一块空白,带入场动画的站点还可能把首屏文字卡在透明状态。
+ * 想看实时站点,点封面即可(新标签页打开)。
+ *
+ * 没有截图的案例(新增精选后还没跑截图脚本)回退到原来的 iframe 实时预览,不会出现破图。
+ */
+function ShowcaseCover({ item }: { item: ShowcaseItem }) {
+  const t = useT()
+  const [noThumb, setNoThumb] = useState(false)
+  const url = `${siteUrl(item.slug)}/`
+
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noreferrer"
+      aria-label={`${item.name || t('projects.untitled')} — ${t('landing.showcaseOpen')}`}
+      className="relative block aspect-[16/10] overflow-hidden bg-gray-950"
+    >
+      {!noThumb ? (
+        <img
+          src={showcaseThumb(item.slug)}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          width={1200}
+          height={750}
+          onError={() => setNoThumb(true)}
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      ) : (
+        // 回退:没有截图时用实时预览。iframe 以 400% 尺寸挂载再缩到 1/4,等价于 1200px 宽的桌面视口;
+        // 站点由服务端 CSP sandbox(opaque origin)下发,嵌入不会拿到本页 origin。
+        <iframe
+          src={url}
+          title=""
+          aria-hidden="true"
+          tabIndex={-1}
+          loading="lazy"
+          scrolling="no"
+          className="pointer-events-none absolute left-0 top-0 h-[400%] w-[400%] origin-top-left scale-[0.25] border-0"
+        />
+      )}
+    </a>
+  )
+}
+
 export default function Landing() {
   const [idea, setIdea] = useState('')
   const [busy, setBusy] = useState(false)
@@ -175,29 +231,7 @@ export default function Landing() {
                   key={item.id}
                   className="group flex flex-col overflow-hidden rounded-xl border border-gray-800 bg-gray-900/50 transition hover:border-gray-700"
                 >
-                  {/*
-                    封面是线上站点的实时预览:iframe 以 400% 尺寸挂载再缩到 1/4,
-                    等价于 1200px 宽的桌面视口截图,内容随站点更新,无需截图服务。
-                    loading="lazy":滚到附近才加载,首屏不多拉十几个生成应用的资源。
-                    站点本身由服务端 CSP sandbox(opaque origin)下发,嵌入不会拿到本页 origin。
-                  */}
-                  <a
-                    href={`${siteUrl(item.slug)}/`}
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label={`${item.name || t('projects.untitled')} — ${t('landing.showcaseOpen')}`}
-                    className="relative block aspect-[16/10] overflow-hidden bg-gray-950"
-                  >
-                    <iframe
-                      src={`${siteUrl(item.slug)}/`}
-                      title=""
-                      aria-hidden="true"
-                      tabIndex={-1}
-                      loading="lazy"
-                      scrolling="no"
-                      className="pointer-events-none absolute left-0 top-0 h-[400%] w-[400%] origin-top-left scale-[0.25] border-0"
-                    />
-                  </a>
+                  <ShowcaseCover item={item} />
                   <div className="flex flex-1 flex-col gap-3 px-3 py-2.5 sm:flex-row sm:items-start">
                     {/* 站点名 + 一句话说明:这一块也是「打开站点」的链接,卡片可点的面积尽量大 */}
                     <a href={`${siteUrl(item.slug)}/`} target="_blank" rel="noreferrer" className="min-w-0 flex-1">

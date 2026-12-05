@@ -1495,17 +1495,36 @@ Index `idx_projects_featured(featured, featured_at)`.
      focuses the input instead); it is only disabled while a request is in flight. Logged-out visitors who submit are sent to
      `/login?idea=…` (register mode).
   2. **Featured cases** (「精选案例」) come **directly after the hero** — before pricing — because real sites are the strongest proof
-     for a visitor who has never heard of the product. When the list is empty the whole block isn't rendered. Each card: live-preview
+     for a visitor who has never heard of the product. When the list is empty the whole block isn't rendered. Each card: screenshot
      cover, name, two-line description, tags, an 「打开站点 ↗」 link and a bordered 「克隆」 button.
   3. **Pricing block** (`<section id="pricing">`): headline 「注册即送 5 积分，先用再买」 (`landing.pricingHeadline`; the number is
      `SIGNUP_CREDITS`, never hardcoded), one line explaining that a generation or edit costs 1 credit, then `<PricingSection />`
      reading the live `GET /api/billing/plans` (3 packs + 2 subscriptions; nothing is hardcoded — the price source stays
      `src/lib/plans.ts`), then CTAs to billing / the full pricing page.
-  The card cover is a **live preview** of the online site: `<iframe src="<slug>.app.1forgen.site/">` mounted at 400% size then
-  `scale(0.25)` shrunk into an `aspect-[16/10]` box (equivalent to a 1200px-wide desktop viewport), with `loading="lazy"` so it loads
-  only when scrolled near. There is no screenshot service, so live embedding is the only implementation where "content updates with
-  the site"; the site itself is served by the server with `Content-Security-Policy: sandbox …` (opaque origin), so the embedded page
-  can't reach this page's origin. Clicking the cover or 「打开站点」 opens the site in a new tab.
+  The card cover is a **real screenshot** of the online site (changed 2026-12-05): `web/public/showcase/<slug>.webp`, 1200×750
+  (the framing of a 1200px-wide desktop viewport), at most 200 KB each, shipped as a static asset. Clicking the cover or
+  「打开站点」 opens the live site in a new tab. **A featured project without a screenshot falls back to the old live preview**
+  (`<iframe src="<slug>.app.1forgen.site/">` mounted at 400% size then `scale(0.25)`, `loading="lazy"`), so featuring a new project
+  never produces a broken image. The site is served with `Content-Security-Policy: sandbox …` (opaque origin), so an embedded page
+  can't reach this page's origin.
+
+  **Why screenshots replaced live embedding.** The homepage used to mount all five featured sites as iframes. Two problems,
+  both measured on production:
+  - *Blank while the site boots.* An iframe paints as soon as it is attached, but until the site's JS/CSS have run it is an empty
+    document (measured: 2 DOM nodes, no text, ~0.7 s on a fast connection; 2.5–3.5 s on a throttled one). Sites with a transparent
+    `<body>` show the card background for that whole window.
+  - *Entrance animations that never start.* Sites whose hero uses `animation: … both fadeUp` (start keyframe `opacity: 0`) can get
+    stuck there inside a sandboxed iframe: the animations stay `pending` with `currentTime: 0`, so the hero text never appears
+    (reproduced on 6 of 6 fresh loads for one featured site). Hovering does not unstick them, and the embedding page can't detect
+    readiness in an opaque-origin frame, so a live preview can't be promoted over a screenshot safely.
+  Loading five full applications also cost about 90 requests per visit (61 of them to the example sites) and inflated each example
+  site's own visit counters. A screenshot depends on none of the site's scripts, so it removes both failure modes; the five
+  thumbnails total about 200 KB.
+
+  **Regenerating thumbnails** after featuring a new project or redesigning a featured site (no npm dependencies are added):
+  `node scripts/showcase-thumbnails.mjs` (options: `--env staging`, `--only <slug…>`, `--list`). It needs a Chromium binary and
+  `playwright-core` to drive it (see the header of the script), plus `cwebp` for WebP output. Commit the resulting files under
+  `web/public/showcase/`.
 - **The signup bonus is visible at every entry point**: the pricing block and `/pricing` both say 「免费注册即送 5 积分，无需信用卡」
   (`pricing.signupBonus`); the login page shows a persistent 「注册即送 5 积分」 banner whenever the **register** tab is active
   (`login.signupBonusTitle` / `login.signupBonusBody`). Email signup is two steps — email + password, then the verification link —
