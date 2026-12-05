@@ -24,6 +24,16 @@ import { analyticsSnippet } from '../lib/analytics'
 
 const app = new Hono<{ Bindings: Env }>()
 
+/**
+ * 非生产环境(staging 的 vars.ENVIRONMENT = 'staging')一律不收录:这些页面是公开可访问的静态 HTML,
+ * 没有 noindex 就会被搜索引擎当成与生产重复的内容。生产不设 ENVIRONMENT,不受影响。
+ * 只加在本模块自己返回的响应上 —— 不要写成 `await next()` 之后再设响应头的中间件:
+ * 本子应用挂载在 '/',那样的中间件会连后面注册的首页、/login 等 SPA 路由一起打上标记。
+ */
+function robotsHeaders(env: Env): Record<string, string> {
+  return env.ENVIRONMENT ? { 'X-Robots-Tag': 'noindex, nofollow' } : {}
+}
+
 /** XML 转义(属性值与文本节点都适用) */
 function esc(value: string): string {
   return value
@@ -249,27 +259,27 @@ ${faq}
 const TEXT_HEADERS: HeadersInit = { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' }
 const XML_HEADERS: HeadersInit = { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' }
 
-/**
- * 场景页:英文 /<scenario>,中文 /zh/<scenario>。
- * 每个路径显式注册。规范地址之外的大小写 / 末尾斜杠变体(/AI-Website-Builder、
- * /ai-website-builder/)不直接出页面,而是 301 到规范地址 —— 同一页只保留一个地址,
- * 避免搜索引擎把它当成重复内容。其它路径原样交给后面的路由。
- */
-app.get('*', (c, next) => {
-  const hit = findScenario(c.req.path)
-  // 精确地址由上面的路由出页面;这里只接住大小写 / 末尾斜杠的变体
-  if (!hit || c.req.path === hit.scenario.path || c.req.path === hit.scenario.zhPath) return next()
-  const target = hit.lang === 'en' ? hit.scenario.path : hit.scenario.zhPath
-  return c.redirect(canonicalOrigin(c.env) + target, 301)
-})
+/** 场景页:英文 /<scenario>,中文 /zh/<scenario>。每个路径显式注册,排在下面的变体重定向之前。 */
 for (const scenario of SCENARIOS) {
   for (const lang of ['en', 'zh'] as const) {
     app.get(lang === 'en' ? scenario.path : scenario.zhPath, (c) => {
       const token = c.env.WEB_ANALYTICS_TOKEN
+      for (const [k, v] of Object.entries(robotsHeaders(c.env))) c.header(k, v)
       return c.html(renderScenario(scenario[lang], scenario, lang, canonicalOrigin(c.env), token))
     })
   }
 }
+
+/** 规范地址之外的大小写 / 末尾斜杠变体(/AI-Website-Builder、/ai-website-builder/)不出页面,
+ *  而是 301 到规范地址 —— 同一页只保留一个地址,避免搜索引擎把它当成重复内容。
+ *  排在精确路由之后:精确地址已被上面接走,这里只会看到变体和「完全无关的路径」;
+ *  后者调用 next() 原样交给后面的路由(SPA 兜底、serveRoutes)。 */
+app.get('*', (c, next) => {
+  const hit = findScenario(c.req.path)
+  if (!hit) return next()
+  const target = hit.lang === 'en' ? hit.scenario.path : hit.scenario.zhPath
+  return c.redirect(canonicalOrigin(c.env) + target, 301)
+})
 
 app.get('/robots.txt', (c) => {
   const origin = canonicalOrigin(c.env)
@@ -284,7 +294,7 @@ app.get('/robots.txt', (c) => {
     `Sitemap: ${origin}/sitemap.xml`,
     '',
   ].join('\n')
-  return new Response(body, { headers: TEXT_HEADERS })
+  return new Response(body, { headers: { ...TEXT_HEADERS, ...robotsHeaders(c.env) } })
 })
 
 app.get('/sitemap.xml', (c) => {
@@ -326,7 +336,7 @@ app.get('/sitemap.xml', (c) => {
     '</urlset>',
     '',
   ].join('\n')
-  return new Response(xml, { headers: XML_HEADERS })
+  return new Response(xml, { headers: { ...XML_HEADERS, ...robotsHeaders(c.env) } })
 })
 
 app.get('/llms.txt', (c) => {
@@ -361,7 +371,7 @@ app.get('/llms.txt', (c) => {
     'Licensing: Forge is source-available, not open source under the Open Source Initiative definition. The platform code is published under the PolyForm Noncommercial License 1.0.0 and may be used, studied and modified free of charge for non-commercial purposes. Commercial use, paid integrations and hosted services require a separate commercial licence. The template used for generated sites is Apache-2.0.',
     '',
   ].join('\n')
-  return new Response(body, { headers: TEXT_HEADERS })
+  return new Response(body, { headers: { ...TEXT_HEADERS, ...robotsHeaders(c.env) } })
 })
 
 export const seoRoutes = app

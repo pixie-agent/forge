@@ -2077,12 +2077,13 @@ two showcase examples, one call to action), a `canonical` link, a description, a
 `FAQPage`. Styles are inlined; the pages load no SPA asset and run no script of their own, so `curl` returns the
 complete text.
 
-- **Canonical URL only.** The exact paths are registered one by one. A trailing-slash or differently-cased variant
-  (`/AI-Website-Builder`, `/ai-website-builder/`) is answered with a **301 to the canonical path** by one fallback
-  handler (`app.get('*')` + `findScenario`), which calls `next()` for every other path. Do not replace this with a
-  wildcard that serves the page: a catch-all mounted before `serveRoutes` would swallow `/s/:slug`, `/p/:token`
-  and SPA routes. Verified locally that `/`, `/login`, `/zh`, `/robots.txt`, `/s/:slug`, `/p/:token`, `/api/*` and
-  `/internal/*` are unchanged.
+- **Canonical URL only.** The exact paths are registered one by one, **before** a single fallback handler
+  (`app.get('*')` + `findScenario`) that answers a trailing-slash or differently-cased variant
+  (`/AI-Website-Builder`, `/ai-website-builder/`) with a **301 to the canonical path** and calls `next()` for every
+  other path. Keep the exact routes first: Hono matches in registration order, and the fallback relies on never
+  seeing an exact path. Do not replace this with a wildcard that serves the page: a catch-all mounted before
+  `serveRoutes` would swallow `/s/:slug`, `/p/:token` and SPA routes. Verified locally that `/`, `/login`, `/zh`,
+  `/robots.txt`, `/s/:slug`, `/p/:token`, `/api/*` and `/internal/*` are unchanged.
 - **Isolation from generated sites is inherited, not re-implemented.** `serveSubdomain` runs first and never returns
   `null` for a project subdomain, so `<slug>.app.1forgen.site/robots.txt` is still served from the project artifact
   or its SPA fallback, never by this module.
@@ -2094,8 +2095,16 @@ complete text.
   parameters as the **first touch** when the visitor lands on the homepage (§28), and these signups show up as
   source `seo` in the admin dashboard.
 - **The canonical origin is always the configured `PUBLIC_BASE_URL`, never the request Host**, and the same origin
-  is used for `canonical`, hreflang, the sitemap and the call-to-action link. On staging the pages therefore point
-  at production, which keeps test copies out of the index.
+  is used for `canonical`, hreflang, the sitemap, `robots.txt` and the variant redirects. Each environment therefore
+  names its own host (production `app.1forgen.site`, staging `app-staging.1forgen.site`); the `workers.dev` host
+  is never advertised. The call-to-action link is the one exception: it is the constant `SITE_ORIGIN`
+  (`https://app.1forgen.site`) so that a click on a staging page lands on the production signup.
+- **Outside production every response of this module carries `X-Robots-Tag: noindex, nofollow`**
+  (`robotsHeaders()` in `seo.ts`, driven by `vars.ENVIRONMENT`, which only staging sets). Without it the staging
+  copies would be indexable duplicates of the production pages. The header is set on each response the module
+  returns and **only** there — do not turn it into an `app.use('*')` middleware that sets a header after
+  `await next()`: the module is mounted at `/`, and such a middleware also tags the homepage and the SPA routes
+  registered after the mount, which changes responses this feature is not supposed to touch.
 
 ### 29.3 Copy rules for these pages
 
