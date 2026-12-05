@@ -1,8 +1,16 @@
 # Changelog
 
-This file records user-visible platform, deployment, security, and licensing changes. Forge does not yet publish a stable release series; changes remain under `Unreleased` until the first tagged release.
+This file records user-visible platform, deployment, security, and licensing changes. The first tagged release is `v0.1.0`; later changes are listed under `Unreleased` until they are tagged.
 
 ## Unreleased
+
+### Changed
+
+- The repository overview now opens with what Forge does for users, with screenshots of live sites; the technical documentation follows below.
+
+## v0.1.0
+
+First tagged release of the platform source. Everything below this heading was previously listed under `Unreleased`.
 
 ### Added
 
