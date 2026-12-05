@@ -29,7 +29,7 @@
  */
 import type { Env } from '../types'
 import { logEvent } from './events'
-import { CURRENCY, CREDIT_PACKS, SUBSCRIPTION_PLANS } from './plans'
+import { CURRENCY, CREDIT_PACKS, PACK_PROMO, SUBSCRIPTION_PLANS, promoPriceMinor } from './plans'
 
 export const CREEM_PROVIDER = 'creem'
 
@@ -107,6 +107,29 @@ export interface CheckoutInput {
   userId: string
   email?: string
   successUrl: string
+  /**
+   * Creem 折扣码(限时优惠,见 src/lib/plans.ts 的 `PACK_PROMO`)。为空时不带这个字段。
+   * ⚠️ Creem 对无效 / 过期 / 不适用于该商品的折扣码是**拒绝整个结账请求**(400 / 404),
+   * 所以调用方必须只在优惠期内、且折扣码确实已在门店建好时才传。
+   */
+  discountCode?: string
+}
+
+/**
+ * Creem 因为**折扣码本身**拒绝了结账:码不存在(404 `Discount not found`)、已过期、
+ * 或不适用于该商品(400 `Discount cannot be applied to the product.`)。
+ * 只覆盖这两种明确的原因;网络超时、5xx 等一律不在此列(那不是折扣码的问题)。
+ */
+export class CreemDiscountRejectedError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'CreemDiscountRejectedError'
+  }
+}
+
+/** 按 Creem 的错误文案判成「是不是折扣码被拒」(见 CreemDiscountRejectedError) */
+export function isDiscountRejection(body: string): boolean {
+  return /discount not found|discount cannot be applied/i.test(body)
 }
 
 export async function creemCreateCheckout(env: Env, input: CheckoutInput): Promise<{ id: string; checkoutUrl: string }> {
@@ -119,13 +142,20 @@ export async function creemCreateCheckout(env: Env, input: CheckoutInput): Promi
       request_id: input.requestId,
       success_url: input.successUrl,
       ...(input.email ? { customer: { email: input.email } } : {}),
+      ...(input.discountCode ? { discount_code: input.discountCode } : {}),
       // metadata 会被 Creem 带到 subscription 上,所以续费事件也能靠它归属到本人,
       // 不必依赖邮箱匹配(用户可能用另一个邮箱在门店页付款)。见 resolveUserId。
       metadata: { forgeUserId: input.userId },
     }),
   })
   const text = await res.text()
-  if (!res.ok) throw new Error(`Creem 结账创建失败(${res.status}):${text.slice(0, 300)}`)
+  if (!res.ok) {
+    // 只有带了折扣码、且 Creem 明确说是折扣码的问题时才算「折扣被拒」,调用方据此决定是否退回原价
+    if (input.discountCode && isDiscountRejection(text)) {
+      throw new CreemDiscountRejectedError(`Creem 折扣码被拒(${res.status}):${text.slice(0, 300)}`)
+    }
+    throw new Error(`Creem 结账创建失败(${res.status}):${text.slice(0, 300)}`)
+  }
   let data: { id?: unknown; checkout_url?: unknown }
   try {
     data = JSON.parse(text) as { id?: unknown; checkout_url?: unknown }
@@ -318,7 +348,9 @@ export async function handleCreemEvent(env: Env, event: CreemWebhookEvent): Prom
       const userId = await resolveUserId(env, metaUserId(obj), email)
       if (!userId) return { handled: false, reason: 'no matching user' }
 
-      const amountMinor = num(order.amount) || item.priceMinor
+      // 实付金额:用了折扣码时 Creem 的 order.amount 是**折扣前**价格,amount_paid 才是实收
+      // (见 docs/FORGE2.md §20.9)。没有折扣时两者相同;amount_paid 缺失时退回原来的取法。
+      const amountMinor = num(order.amount_paid) || num(order.amount) || item.priceMinor
       const ok = await settlePayment(env, {
         userId,
         providerRef,
@@ -327,8 +359,11 @@ export async function handleCreemEvent(env: Env, event: CreemWebhookEvent): Prom
         currency: str(order.currency) || item.currency,
         note: `Creem 充值到账(${item.id})`,
       })
-      if (ok && amountMinor !== item.priceMinor) {
-        console.warn(`creem 金额与本地目录不一致:${item.id} 上游 ${amountMinor} / 本地 ${item.priceMinor}`)
+      // 对账口径:有折扣的订单实付必然低于目录价,这不算漂移 —— 期望值取「目录价 or 优惠价」
+      const discounted = num(order.discount_amount) > 0
+      const expected = discounted ? promoPriceMinor(item.priceMinor, PACK_PROMO.percentOff) : item.priceMinor
+      if (ok && amountMinor !== expected) {
+        console.warn(`creem 金额与本地目录不一致:${item.id} 上游 ${amountMinor} / 本地 ${expected}`)
       }
       return { handled: ok, reason: ok ? undefined : 'already settled' }
     }

@@ -153,6 +153,8 @@ export const en: Record<DictKey, string> = {
   'billing.generationsHint': 'about {count} generations',
   'billing.badge.popular': 'Most popular',
   'billing.badge.bestValue': 'Best value',
+  'billing.promo.badge': 'Limited-time {percent}% off',
+  'billing.promo.endsOn': 'Offer ends {date}',
   'billing.currentPlan': 'Current plan',
   'billing.plan.free': 'Free',
   'billing.plan.plus': 'Plus',

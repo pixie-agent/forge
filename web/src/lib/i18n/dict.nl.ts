@@ -157,6 +157,8 @@ export const nl: Record<DictKey, string> = {
   'billing.generationsHint': 'ongeveer {count} generaties',
   'billing.badge.popular': 'Meest populair',
   'billing.badge.bestValue': 'Beste deal',
+  'billing.promo.badge': '{percent}% korting, beperkte tijd',
+  'billing.promo.endsOn': 'Aanbieding geldt t/m {date}',
   'billing.currentPlan': 'Huidig abonnement',
   'billing.plan.free': 'Gratis',
   'billing.plan.plus': 'Plus',

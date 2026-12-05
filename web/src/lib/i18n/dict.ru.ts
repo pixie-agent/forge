@@ -153,6 +153,8 @@ export const ru: Record<DictKey, string> = {
   'billing.generationsHint': 'примерно {count} генераций',
   'billing.badge.popular': 'Самый популярный',
   'billing.badge.bestValue': 'Выгоднее всего',
+  'billing.promo.badge': 'Скидка {percent}% ограничена по времени',
+  'billing.promo.endsOn': 'Предложение действует до {date}',
   'billing.currentPlan': 'Текущий тариф',
   'billing.plan.free': 'Бесплатный',
   'billing.plan.plus': 'Plus',

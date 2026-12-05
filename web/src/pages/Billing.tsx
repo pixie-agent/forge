@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { PackPrice } from '../components/PackPrice'
 import TopBar from '../components/TopBar'
 import { api } from '../lib/api'
 import { useAuth } from '../App'
@@ -325,7 +326,8 @@ function PackCard({
         <span className="text-sm text-gray-400">{t('billing.creditsAmount', { credits: pack.credits })}</span>
         <Badge badge={pack.badge} t={t} />
       </div>
-      <p className="text-2xl font-semibold text-gray-100">{formatPrice(pack.priceMinor, currency)}</p>
+      {/* 有限时优惠时这一行是「优惠价 + 划掉的原价 + 截止日期」,否则是原价(见 PackPrice) */}
+      <PackPrice pack={pack} currency={currency} />
       <p className="mt-1 text-xs text-gray-500">{t('billing.generationsHint', { count: generations })}</p>
       <button
         onClick={onBuy}

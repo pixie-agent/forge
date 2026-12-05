@@ -3,6 +3,7 @@ import { api } from '../lib/api'
 import { formatPrice } from '../lib/billing'
 import { useT } from '../lib/i18n'
 import type { BillingPlans, CreditPack, SubscriptionPlan } from '../lib/types'
+import { PackPrice } from './PackPrice'
 
 /**
  * 公开价目表:一次性充值包 + 按月订阅。
@@ -62,7 +63,8 @@ function PackCard({ pack, currency, jobCost }: { pack: CreditPack; currency: str
         <span className="text-xs text-gray-400">{t('billing.creditsAmount', { credits: pack.credits })}</span>
         <Badge badge={pack.badge} />
       </div>
-      <p className="text-2xl font-semibold text-gray-100">{formatPrice(pack.priceMinor, currency)}</p>
+      {/* 有限时优惠时这一行是「优惠价 + 划掉的原价 + 截止日期」,否则是原价(见 PackPrice) */}
+      <PackPrice pack={pack} currency={currency} />
       <p className="mt-1 text-xs text-gray-500">
         {t('billing.generationsHint', { count: Math.floor(pack.credits / jobCost) })}
       </p>
