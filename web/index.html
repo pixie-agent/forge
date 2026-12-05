@@ -10,15 +10,44 @@
       不是用户生成的站点(index.html 在生成管线里是模型不可改的平台文件,两者互不影响)。
       暂无图片素材,先不写 og:image;补图时 1200×630 即可。
     -->
+    <!-- 搜索结果里的说明:首页是 SPA,爬虫只读得到这里,所以必须写死在 HTML 里(中文;英文见 og:description) -->
+    <meta
+      name="description"
+      content="Forge 是一个 AI 网站生成器:用一句话描述你的想法,它负责规划、设计与编码,几分钟内给你一个真实可用、可发布的网站。注册即送 5 次生成额度,无需绑定银行卡。"
+    />
+    <!-- 规范地址:所有变体(workers.dev、带参数的链接)都归到这一个 -->
+    <link rel="canonical" href="https://app.1forgen.site/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Forge" />
     <meta property="og:title" content="Forge — 把想法锻造成可上线的网站" />
+    <!-- 分享卡片与英文说明。首页只有一个 HTML:中文说明放在 meta description,英文说明放在这里 -->
     <meta
       property="og:description"
-      content="Forge 是一个 AI 网站生成器:用一句话描述你的想法,它负责规划、设计与编码,几分钟内给你一个真实可用、可发布的网站。免费注册即可开始。"
+      content="Forge is an AI website builder. Describe your idea in one sentence and it plans, designs and codes a real, publishable website in minutes. Sign up and get 5 free credits, no credit card needed."
     />
     <meta property="og:locale" content="zh_CN" />
+    <meta property="og:locale:alternate" content="en_US" />
     <meta name="twitter:card" content="summary" />
+    <!-- 结构化数据:让搜索引擎把首页识别为一个可在线使用的应用,并读出免费额度。
+         价格与额度以 GET /api/billing/plans 和 src/lib/credits.ts 的 SIGNUP_CREDITS 为准;不含限时优惠 -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Forge",
+        "url": "https://app.1forgen.site/",
+        "description": "Forge is an AI website builder. Describe your idea in one sentence and it plans, designs and codes a real, publishable website in minutes.",
+        "applicationCategory": "WebApplication",
+        "operatingSystem": "Web",
+        "inLanguage": ["zh-CN", "en"],
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD",
+          "description": "Free to sign up with 5 credits; each generation or edit costs 1 credit. No credit card required."
+        }
+      }
+    </script>
     <script>
       // 首屏前置应用主题,避免刷新时暗→亮闪烁;默认暗色
       try {
