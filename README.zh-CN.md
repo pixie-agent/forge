@@ -2,11 +2,60 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
+**Forge 把你输入的一句话变成一个真实的网站。** 用日常语言描述你的想法,Forge 会替你规划、设计并搭建一个多页面的网站,然后一键发布到互联网。不用写代码,也不用自己搭服务器。
+
+[![Forge:描述一个想法,得到一个可上线的网站](docs/images/app.webp)](https://app.1forgen.site)
+
+**立即试用:[app.1forgen.site](https://app.1forgen.site)** · [GitHub 源码](https://github.com/pixie-agent/forge) · [价格](https://app.1forgen.site/pricing)
+
+注册即送 **5 个免费积分**,每次生成或修改消耗 **1 个积分**,**不需要信用卡**。
+
+## Forge 能替你做什么
+
+| 你想要… | 这样对 Forge 说… |
+| --- | --- |
+| 给店铺、工作室或活动做一个网站 | 「帮我做一个社区烘焙工作室的官网,展示招牌面包、价格和预约方式。」 |
+| 一个展示作品的个人作品集 | 「给一位独立产品设计师做作品集,要有案例页和联系方式。」 |
+| 一个能接受预约的产品页 | 「给一款家庭机器人做落地页,包含功能、用户评价和免费预约体验。」 |
+| 修改页面上的某处内容 | 「把首屏调暗一点,把预约按钮移到顶部。」 |
+
+- **描述一下,就建好了。** 写下一句话,Forge 会规划页面、编写代码并完成构建。
+- **用对话来修改。** 用日常语言提出修改要求,也可以贴一张参考图,一边生成一边看预览更新。
+- **一键上线。** 每个项目都有一个公开地址 `<slug>.app.1forgen.site`;付费方案还可以绑定自己的域名。
+- **自己掌控。** 保存版本、把线上站点切回之前的版本,或者导出完整源码留底。
+
+## 用 Forge 做出来的网站
+
+以下都是用 Forge 生成并发布的真实站点。点开看看,或者在首页克隆一份,改成你自己的。
+
+| 站点 | 是什么 | 截图 |
+| --- | --- | --- |
+| [拾雾茶事](https://l71mvc27.app.1forgen.site/) | 茶馆:当季茶单、茶空间、预约到店 | [![拾雾茶事 —— 用 Forge 做的茶馆网站](docs/images/l71mvc27.webp)](https://l71mvc27.app.1forgen.site/) |
+| [Folio](https://75emd1b5.app.1forgen.site/) | 设计师作品集:个人简介、作品、经历、联系卡片 | [![Folio —— 用 Forge 做的作品集网站](docs/images/75emd1b5.webp)](https://75emd1b5.app.1forgen.site/) |
+| [伴伴家庭机器人](https://uf02z00r.app.1forgen.site/) | 家庭机器人产品页:功能、用户评价、预约体验 | [![伴伴家庭机器人 —— 用 Forge 做的产品网站](docs/images/uf02z00r.webp)](https://uf02z00r.app.1forgen.site/) |
+
+想看当前的完整案例,打开 [app.1forgen.site](https://app.1forgen.site) 滚动到「精选案例」。
+
+## 如何开始
+
+1. 打开 [app.1forgen.site](https://app.1forgen.site),用邮箱或 Google 注册。
+2. 用一句话描述你想要什么 —— 一家店铺、一份作品集、一个活动页、一个产品。
+3. 看 Forge 把它建出来,然后继续提修改要求,直到满意。
+4. 满意后发布,公开链接立刻生效。
+
+## 积分与价格
+
+积分是生成或修改一次所消耗的额度。**注册即送 5 个积分,不需要信用卡** —— 够做五个网站,或者把一个网站打磨五轮。用完后可以购买一次性充值包,也可以按月订阅。任务失败或被你停止时,不扣积分。
+
+## 给开发者
+
 Forge 是由 [Pixie Agent](https://github.com/pixie-agent) 维护的 AI 应用生成与托管平台。用户用自然语言描述需求,Agent 在隔离工作区内规划、编写并构建多文件 React 应用,Cloudflare Worker 负责账号、任务、数据和发布。
 
 > **许可说明:** Forge 平台源码按 [PolyForm Noncommercial 1.0.0](LICENSE) 开放,仅授权非商业用途。商业部署、企业内部使用、付费集成或托管服务需要取得 [书面商业授权](COMMERCIAL-LICENSE.md)。Forge 生成应用中附带的平台模板采用 Apache-2.0,详见 `agent/template/LICENSE`。
 
 线上实例:[app.1forgen.site](https://app.1forgen.site)
+
+从这里开始是平台本身的内容:它由什么组成、如何在本地运行、如何自托管,以及源码的许可方式。只想在线使用 Forge 的话不需要了解这些 —— 打开 [app.1forgen.site](https://app.1forgen.site) 直接开始。
 
 ## 功能
 
