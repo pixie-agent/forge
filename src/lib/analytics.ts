@@ -8,6 +8,12 @@
  *     站内路由切换的浏览量会全部丢失(见 docs/FORGE2.md §22.7)。
  *
  * 令牌为空 = 不注入(功能关闭)。令牌是公开值,会出现在 HTML 里,不是密钥。
+ *
+ * **令牌(token)与 site tag 不是同一个值,不要混用**:beacon 的 `data-cf-beacon` 里要的是站点的令牌
+ * (Dashboard → Web Analytics → 该站点 → 手动 snippet 里的 token),它决定数据记到哪个站点;
+ * site tag 只用于在 GraphQL Analytics API 里查询(`rumPageloadEventsAdaptiveGroups` 按 `siteTag` 过滤)。
+ * 把 site tag 当令牌填进 `vars.WEB_ANALYTICS_TOKEN`(或反过来)都不会报错 —— beacon 照常加载,
+ * 但数据记不到预期的站点上。2026-12-07 生产就因为填了一个未注册站点的令牌而一直收不到数据。
  */
 
 /** 手动 snippet;`spa` 为 true 时统计单页应用的前端路由切换 */

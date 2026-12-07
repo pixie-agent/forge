@@ -110,9 +110,12 @@
     // 注册验证邮件发件地址;需在 Resend 后台完成域名验证(SPF/DKIM)
     "EMAIL_FROM": "noreply@1forgen.site",
     // Cloudflare Web Analytics beacon token(非密,会出现在前端 HTML 里)。
-    // 来源:Dashboard → Web Analytics → 添加 app.1forgen.site → 选「手动 snippet」→ 复制 token。
-    // 留空 = 不加载 beacon(功能等于关闭);只配生产,staging 必须留空,否则测试流量会混进生产统计。
-    "WEB_ANALYTICS_TOKEN": "8a153a4cc9b14720b525b18806b34ac9",
+    // 来源:Dashboard → Web Analytics → app.1forgen.site 这个站点 → 「手动 snippet」→ data-cf-beacon 里的 token。
+    // **注意 token 与 site tag 是两个不同的值**:这里要填的是 token(beacon 用它上报);
+    // 站点的 site tag 只用于在 GraphQL Analytics API(rumPageloadEventsAdaptiveGroups 的 siteTag 过滤)里查数据,
+    // 填错了不会报错,只是收不到任何数据。本站点的 site tag 是 5e649fc12e4c422fbec2b40dcd3a70db(2026-12-07 建)。
+    // 留空 = 不加载 beacon(功能等于关闭)。staging 是另一个站点,填自己的 token。
+    "WEB_ANALYTICS_TOKEN": "47280b3db9c54c11bd113e7804083d63",
     // IndexNow(Bing / Yandex 等支持的开放协议,无需账号):32 位十六进制密钥,非机密。
     // Worker 在 GET /<key>.txt 返回这个值作为所有权证明,并在 sitemap.xml 被请求时向
     // api.indexnow.org 提交站点地图里的地址(每个 Worker 实例 6 小时内最多一次)。见 docs/FORGE2.md §30
@@ -193,7 +196,7 @@
         "CREEM_API_BASE": "https://test-api.creem.io",
         "CREEM_PRODUCTS": "{\"pack_20\":\"prod_2ShRXhW1eAZhLtXoQCZOEq\",\"pack_60\":\"prod_1JTaGgzickEq949Bx0cHSI\",\"pack_200\":\"prod_5bNr2ZVUETd2Aru6Q0nbvE\",\"plan_plus\":\"prod_37ucbu50c9ifHDDWDTQQIl\",\"plan_pro\":\"prod_52HkiGhNmstKT4ruOPvCWi\"}",
         // staging 独立的 Web Analytics 站点(app-staging.1forgen.site),与生产是两个不同的 site,
-        // 统计数据互不混入;不填则前端不加载 beacon
+        // 统计数据互不混入;不填则前端不加载 beacon。这里填的同样是站点的 token,不是 site tag(见生产的注释)。
         "WEB_ANALYTICS_TOKEN": "42bbc1ee69524c2e8c8a464a2253d1dc",
         // IndexNow 密钥,与生产不同的随机值;代码只在请求 Host 是 app.1forgen.site 时才真正提交,
         // 所以 staging 上它只用于验证 /<key>.txt 路由本身
