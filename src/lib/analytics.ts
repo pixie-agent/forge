@@ -13,7 +13,8 @@
  * (Dashboard → Web Analytics → 该站点 → 手动 snippet 里的 token),它决定数据记到哪个站点;
  * site tag 只用于在 GraphQL Analytics API 里查询(`rumPageloadEventsAdaptiveGroups` 按 `siteTag` 过滤)。
  * 把 site tag 当令牌填进 `vars.WEB_ANALYTICS_TOKEN`(或反过来)都不会报错 —— beacon 照常加载,
- * 但数据记不到预期的站点上。2026-12-07 生产就因为填了一个未注册站点的令牌而一直收不到数据。
+ * 但数据会记到别的站点上。2026-12-07 之前生产填的就不是 app.1forgen.site 这个站点的令牌:数据记在另一个站点,
+ * 首页的访问没有记到应该记的地方。
  */
 
 /** 手动 snippet;`spa` 为 true 时统计单页应用的前端路由切换 */

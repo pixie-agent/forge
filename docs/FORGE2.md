@@ -1475,9 +1475,11 @@ Integration (manual snippet, **do not use auto-injection**):
 | **Site token** (32 hex characters) | The site's manual snippet: `data-cf-beacon='{"token": "<site_token>"}'` | Goes into `vars.WEB_ANALYTICS_TOKEN`; the beacon sends it with every report, and it decides **which site the data is recorded under** |
 | **Site tag** (32 hex characters) | The site's card in the dashboard (it also appears in the GraphQL schema as `siteTag`) | Only for **querying**: `rumPageloadEventsAdaptiveGroups` filtered by `siteTag` |
 
-Nothing validates one against the other. A token that does not belong to a registered site in the account still loads the
-beacon without any error in the browser or in the Worker, and the API then returns no page views at all. To check a token,
-query the dataset **without a `siteTag` filter** and group by `siteTag`: the resulting tags are the registered sites.
+Nothing validates one against the other, and nothing in the browser or the Worker shows which site a token feeds. To find
+out where a token's data goes, load a page in a real browser with that token, wait about a minute, then query the dataset
+**without a `siteTag` filter** and group by `siteTag`: the tag that gained a row is the site the token belongs to. Do not
+test a token by filtering `siteTag` with the token itself — a token is never a tag, so that query always returns nothing
+and says nothing about the token.
 
 Why manual rather than auto-injection: the platform is a `BrowserRouter` SPA, and the beacon needs `spa:true` to report
 pageviews on frontend route changes; auto-injection doesn't guarantee that parameter and would only record the initial full page load.
@@ -2153,15 +2155,26 @@ from the dashboard. The `CLOUDFLARE_API_TOKEN` available in the development envi
 `/accounts/{id}/rumsites` (it answers `Unable to authenticate request`), so on 2026-12-05 the token-to-site mapping
 could not be confirmed and page views were left to be checked in the dashboard.
 
-**The production token was wrong until 2026-12-07.** The value set on 2026-12-05 (`8a153a4c…`) was not the site token of
-the Web Analytics site for `app.1forgen.site`, so the beacon loaded on every page but nothing was recorded for that site.
-This was found by querying `rumPageloadEventsAdaptiveGroups` for the account without a `siteTag` filter and grouping by
-`siteTag`: no site tag equalled that value. (That query alone cannot prove the value is unregistered, because it compares a
-token against tags; what it does show is that the site created for `app.1forgen.site` was not receiving data.) The same
-GraphQL endpoint *does* accept the development token — only the REST endpoint refuses it — which is how the check could be
-run. Production now uses `47280b3d…`, the site token of a Web Analytics site created on 2026-12-07 for host
-`app.1forgen.site` (site tag `5e649fc1…`). The query needs a time range of at most 13 weeks; its path dimension is
-`requestPath`.
+**The production token was replaced on 2026-12-07.** The value set on 2026-12-05 (`8a153a4c…`) was not the site token of
+the Web Analytics site created for `app.1forgen.site`. What the dataset showed for the account, grouped by `siteTag`:
+
+- The old token's data went to a different site (site tag `75514b51…`): about 50 page loads in six weeks, nearly all of them
+  signed-in SPA pages such as `/projects` and `/admin`, and **no visit of the homepage `/` on `app.1forgen.site`**.
+- Earlier homepage visits (210 of `/`) had been recorded by yet another site (`d3ba50e5…`), which has had no data since
+  2026-12-05. So after 2026-12-05 the homepage was not counted anywhere.
+
+Production now uses `47280b3d…`, the site token of a Web Analytics site created on 2026-12-07 for host `app.1forgen.site`
+(site tag `5e649fc1…`). After the deploy, one homepage visit from a headless browser appeared under that site tag within
+about a minute.
+
+Running the query: the GraphQL endpoint accepts the development `CLOUDFLARE_API_TOKEN` — only the REST endpoint
+`/accounts/{id}/rumsites` refuses it (`Unable to authenticate request`), which is why the 2026-12-05 check stopped there.
+The query needs a time range of at most 13 weeks; the path dimension is `requestPath`.
+
+**A second beacon on every production page.** Besides the Worker-injected tag, a real browser receives a second
+`beacon.min.js` tag with `"r":1` and the token `66e691f9…`. It is not in the repository and is added outside the Worker
+(Cloudflare's automatic injection). It has recorded no data in the account, and only one RUM report per page view was
+observed, so it does not inflate the counts today. It is worth turning off so that the page loads one beacon.
 
 The staging value was not checked against its site in the same way and is unchanged.
 
