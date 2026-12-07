@@ -112,7 +112,11 @@
     // Cloudflare Web Analytics beacon token(非密,会出现在前端 HTML 里)。
     // 来源:Dashboard → Web Analytics → 添加 app.1forgen.site → 选「手动 snippet」→ 复制 token。
     // 留空 = 不加载 beacon(功能等于关闭);只配生产,staging 必须留空,否则测试流量会混进生产统计。
-    "WEB_ANALYTICS_TOKEN": "8a153a4cc9b14720b525b18806b34ac9"
+    "WEB_ANALYTICS_TOKEN": "8a153a4cc9b14720b525b18806b34ac9",
+    // IndexNow(Bing / Yandex 等支持的开放协议,无需账号):32 位十六进制密钥,非机密。
+    // Worker 在 GET /<key>.txt 返回这个值作为所有权证明,并在 sitemap.xml 被请求时向
+    // api.indexnow.org 提交站点地图里的地址(每个 Worker 实例 6 小时内最多一次)。见 docs/FORGE2.md §30
+    "INDEXNOW_KEY": "8b7bc1e749c9dfb7d7e6adb3a4b29166"
   },
   // 交付不依赖长连接:agent 在 Cloud Run 跑,通过 /internal 回调写进度与最终结果;
   // cron 每分钟按心跳巡检,执行体失联/超龄的任务判死解锁(见 docs/FORGE2.md)
@@ -190,7 +194,10 @@
         "CREEM_PRODUCTS": "{\"pack_20\":\"prod_2ShRXhW1eAZhLtXoQCZOEq\",\"pack_60\":\"prod_1JTaGgzickEq949Bx0cHSI\",\"pack_200\":\"prod_5bNr2ZVUETd2Aru6Q0nbvE\",\"plan_plus\":\"prod_37ucbu50c9ifHDDWDTQQIl\",\"plan_pro\":\"prod_52HkiGhNmstKT4ruOPvCWi\"}",
         // staging 独立的 Web Analytics 站点(app-staging.1forgen.site),与生产是两个不同的 site,
         // 统计数据互不混入;不填则前端不加载 beacon
-        "WEB_ANALYTICS_TOKEN": "42bbc1ee69524c2e8c8a464a2253d1dc"
+        "WEB_ANALYTICS_TOKEN": "42bbc1ee69524c2e8c8a464a2253d1dc",
+        // IndexNow 密钥,与生产不同的随机值;代码只在请求 Host 是 app.1forgen.site 时才真正提交,
+        // 所以 staging 上它只用于验证 /<key>.txt 路由本身
+        "INDEXNOW_KEY": "853983e985ef7106ef59eff5d188e034"
       }
     }
   }
