@@ -48,7 +48,9 @@ export type Env = {
    *  前端据此显示环境角标,避免在错误的域名上做测试。生产与 staging 共用同一份 web/dist,
    *  所以环境名只能这样运行时下发,不能用构建期变量 */
   ENVIRONMENT?: string
-  /** Cloudflare Web Analytics beacon token(vars,非密)。只在生产配置;staging 留空 → 不加载 beacon。
+  /** Cloudflare Web Analytics beacon token (vars, not a secret): the site's **token**, the value that goes inside
+   *  `data-cf-beacon` in the manual snippet. It is not the site tag, which is only used to query the GraphQL
+   *  Analytics API; mixing them up fails silently (the beacon loads but records nothing). Empty = no beacon.
    *  平台是 SPA,必须走手动 snippet 才能带 `spa:true` 统计前端路由切换;自动注入只记首次加载。 */
   WEB_ANALYTICS_TOKEN?: string
   /** Cloudflare for SaaS:自定义域名功能的 API token(Worker secret `CF_SAAS_TOKEN`,zone 级

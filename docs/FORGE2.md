@@ -1468,6 +1468,17 @@ Integration (manual snippet, **do not use auto-injection**):
    `env.staging` = staging; binding-type config must be written on both sides, no inheritance).
 3. Takes effect after `npm run deploy` / `npm run deploy:staging`.
 
+**Token and site tag are two different values — do not mix them up.** Each Web Analytics site has both:
+
+| Value | Where it comes from | What it is used for |
+| --- | --- | --- |
+| **Site token** (32 hex characters) | The site's manual snippet: `data-cf-beacon='{"token": "<site_token>"}'` | Goes into `vars.WEB_ANALYTICS_TOKEN`; the beacon sends it with every report, and it decides **which site the data is recorded under** |
+| **Site tag** (32 hex characters) | The site's card in the dashboard (it also appears in the GraphQL schema as `siteTag`) | Only for **querying**: `rumPageloadEventsAdaptiveGroups` filtered by `siteTag` |
+
+Nothing validates one against the other. A token that does not belong to a registered site in the account still loads the
+beacon without any error in the browser or in the Worker, and the API then returns no page views at all. To check a token,
+query the dataset **without a `siteTag` filter** and group by `siteTag`: the resulting tags are the registered sites.
+
 Why manual rather than auto-injection: the platform is a `BrowserRouter` SPA, and the beacon needs `spa:true` to report
 pageviews on frontend route changes; auto-injection doesn't guarantee that parameter and would only record the initial full page load.
 The frontend `web/src/components/CloudflareAnalytics.tsx` fetches the token from `GET /api/auth/config` and dynamically loads
@@ -2137,11 +2148,22 @@ through `injectAnalytics()` in `src/lib/analytics.ts`; the scenario pages embed 
 - Injecting only into the 404-fallback branch is not enough: a request for `/` hits `index.html` in `ASSETS`
   directly and returns before the fallback. Both branches must go through `injectAnalytics()`.
 
-**Status of the tokens (2026-12-05).** `vars.WEB_ANALYTICS_TOKEN` was already configured for both environments
-before this change, created from the dashboard. The `CLOUDFLARE_API_TOKEN` available in the development environment
-has no Account Analytics permission (`GET`/`POST /accounts/{id}/rumsites` answer `Unable to authenticate
-request`), so the token-to-site mapping could not be confirmed through the API and no new site was created. Whether
-page views actually arrive must be checked in the Web Analytics dashboard after the production deploy.
+**Status of the tokens.** `vars.WEB_ANALYTICS_TOKEN` was configured for both environments before this change, created
+from the dashboard. The `CLOUDFLARE_API_TOKEN` available in the development environment cannot call the REST endpoint
+`/accounts/{id}/rumsites` (it answers `Unable to authenticate request`), so on 2026-12-05 the token-to-site mapping
+could not be confirmed and page views were left to be checked in the dashboard.
+
+**The production token was wrong until 2026-12-07.** The value set on 2026-12-05 (`8a153a4c…`) was not the site token of
+the Web Analytics site for `app.1forgen.site`, so the beacon loaded on every page but nothing was recorded for that site.
+This was found by querying `rumPageloadEventsAdaptiveGroups` for the account without a `siteTag` filter and grouping by
+`siteTag`: no site tag equalled that value. (That query alone cannot prove the value is unregistered, because it compares a
+token against tags; what it does show is that the site created for `app.1forgen.site` was not receiving data.) The same
+GraphQL endpoint *does* accept the development token — only the REST endpoint refuses it — which is how the check could be
+run. Production now uses `47280b3d…`, the site token of a Web Analytics site created on 2026-12-07 for host
+`app.1forgen.site` (site tag `5e649fc1…`). The query needs a time range of at most 13 weeks; its path dimension is
+`requestPath`.
+
+The staging value was not checked against its site in the same way and is unchanged.
 
 ### 29.5 Not done here
 

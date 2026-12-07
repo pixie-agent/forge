@@ -11,6 +11,7 @@ This file records user-visible platform, deployment, security, and licensing cha
 ### Changed
 
 - The repository overview now opens with what Forge does for users, with screenshots of live sites; the technical documentation follows below.
+- Fixed the production Cloudflare Web Analytics token: the previous value did not record any page views. Production now uses the token of the Web Analytics site for `app.1forgen.site`.
 
 ## v0.1.0
 
