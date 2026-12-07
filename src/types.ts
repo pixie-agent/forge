@@ -59,6 +59,9 @@ export type Env = {
   CF_SAAS_ZONE_ID?: string
   /** 用户域名要 CNAME 到的目标(vars,非密):customers.1forgen.site。zone 级的,两个环境相同 */
   CF_SAAS_CNAME_TARGET?: string
+  /** IndexNow key (vars, not a secret): 32 hex characters. Served at GET /<key>.txt and sent along with each
+   *  submission to the search engines (docs/FORGE2.md §30). Empty = no key file, and nothing is ever submitted. */
+  INDEXNOW_KEY?: string
 }
 
 export interface SessionUser {

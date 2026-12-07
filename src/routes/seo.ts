@@ -21,8 +21,16 @@ import type { Env } from '../types'
 import { GITHUB_URL, SCENARIOS, SHOWCASE, SITE_ORIGIN, findScenario, type Scenario, type ScenarioCopy, type SeoLang } from '../lib/seopages'
 import { publicSiteOrigin } from '../lib/slug'
 import { analyticsSnippet } from '../lib/analytics'
+import { indexNowRoutes, submitToIndexNow } from '../lib/indexnow'
 
 const app = new Hono<{ Bindings: Env }>()
+
+/**
+ * IndexNow 密钥文件:GET /<INDEXNOW_KEY>.txt 返回 key 本身(见 src/lib/indexnow.ts)。
+ * 挂在所有 SEO 路由之前,因而也在 src/index.ts 的 SPA 兜底之前。未命中密钥文件的路径一律 next()
+ * 交给下面的路由,所以它不改变其它任何路径的响应。
+ */
+app.route('/', indexNowRoutes())
 
 /**
  * 非生产环境(staging 的 vars.ENVIRONMENT = 'staging')一律不收录:这些页面是公开可访问的静态 HTML,
@@ -336,6 +344,16 @@ app.get('/sitemap.xml', (c) => {
     '</urlset>',
     '',
   ].join('\n')
+  // 每次被请求时向 IndexNow 提交站点地图里的全部地址(Bing / Yandex 更快来抓取新页面)。
+  // 函数内部按生产 Host 判断、并按 Worker 实例限频(6 小时一次);staging 与本地不会真的发请求。
+  // 提交放到后台执行(waitUntil),不拖慢这个响应;提交函数自身永不抛出,这里再兜一层,
+  // 保证 sitemap.xml 的响应在任何情况下都不受 IndexNow 影响。
+  const urls = [`${origin}/`, ...SCENARIOS.flatMap((s) => [origin + s.path, origin + s.zhPath])]
+  const submit = submitToIndexNow(c.env, c.req.header('host') || '', urls).catch((err) => {
+    console.warn('[indexnow] unexpected error', err instanceof Error ? err.message : String(err))
+  })
+  if (c.executionCtx) c.executionCtx.waitUntil(submit)
+  else submit.catch(() => {})
   return new Response(xml, { headers: { ...XML_HEADERS, ...robotsHeaders(c.env) } })
 })
 

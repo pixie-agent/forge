@@ -2161,3 +2161,59 @@ curl -sS http://127.0.0.1:8787/ai-website-builder | grep -o "<h1>.*</h1>"
 `tsc` cannot compile when `node_modules` is missing (a fresh worktree). `npx tsc` then prints a placeholder instead
 of compiling, so do not filter its output by file and read an empty result as a pass — run `npm ci` first and check
 the exit status of the whole command.
+
+## 30. IndexNow: faster discovery by Bing and Yandex (2026-12-07)
+
+[IndexNow](https://www.indexnow.org) is an open protocol shared by Bing, Yandex and others: the site publishes a key file
+under its own domain and `POST`s a list of URLs to the search engines, which then crawl those URLs sooner than they would
+through ordinary discovery. It needs no account and no webmaster-tools login, which is why it could be shipped without
+the owner-portal step that is still open in §29.5. Code: `src/lib/indexnow.ts`, mounted from `src/routes/seo.ts`.
+
+### 30.1 Key file: `GET /<key>.txt`
+
+`vars.INDEXNOW_KEY` is a 32-character hex string, different per environment and **not a secret** (the protocol requires it
+to be served publicly). The Worker answers `GET /<key>.txt` with the key itself as the body and
+`Content-Type: text/plain; charset=utf-8`. The path depends on the environment variable, so it cannot be a literal route:
+`indexNowRoutes()` registers one `GET /*` handler that compares `c.req.path` with `/${INDEXNOW_KEY}.txt`, serves it when
+equal and otherwise calls `next()`. It is mounted first inside `seoRoutes`, hence before the SPA fallback in `src/index.ts`,
+and because every non-matching path falls through it changes no other response. With no `INDEXNOW_KEY` configured the
+handler never matches.
+
+### 30.2 Submission
+
+`submitToIndexNow(env, host, urls)` sends `POST https://api.indexnow.org/indexnow` with
+`{ host, key, keyLocation, urlList }`, where `host` is `app.1forgen.site` and `keyLocation` is
+`https://app.1forgen.site/<key>.txt`. It is called from the `sitemap.xml` handler with every URL listed in the sitemap
+(the homepage plus the 12 scenario pages, 13 URLs) and runs inside `waitUntil`, so the sitemap response is never delayed
+or changed by it.
+
+- **Only production submits.** The request's `Host` header must equal `app.1forgen.site` (port stripped, case-insensitive).
+  Staging (`app-staging.1forgen.site`), `workers.dev` and local development return before any request is made. This is
+  deliberately a check on the **request host**, not on `vars.ENVIRONMENT`, so that the rule cannot be disabled by a
+  missing environment flag.
+- **No key, no requests.** Without `INDEXNOW_KEY` the function returns `false` without logging or throwing.
+- **At most one submission per Worker instance per 6 hours**, kept in a module-level timestamp. It is not persisted:
+  Cloudflare may run several isolates, so in practice a few submissions per 6 hours across the deployment are possible,
+  which the protocol tolerates. The timestamp is set before the request is sent (so concurrent sitemap requests share one
+  submission) and is not rolled back on failure.
+- **It never throws.** A network error or a non-2xx status is recorded with one `console.warn` line
+  (`[indexnow] submit failed …` / `[indexnow] submit rejected <count> <status>`) and returns `false`. `200` and `202`
+  both count as accepted. The sitemap handler adds a second `catch` so that the sitemap response cannot be affected.
+
+The in-Worker submission only starts once something requests `sitemap.xml` **on the production host**, so it does
+nothing until a crawler (or a person) fetches it. To announce the pages right after a release, submit once by hand:
+
+```bash
+curl -sS -o /dev/null -w '%{http_code}\n' -X POST https://api.indexnow.org/indexnow \
+  -H 'Content-Type: application/json; charset=utf-8' \
+  -d '{"host":"app.1forgen.site","key":"<INDEXNOW_KEY>","keyLocation":"https://app.1forgen.site/<INDEXNOW_KEY>.txt","urlList":["https://app.1forgen.site/", "..."]}'
+```
+
+`200` or `202` means the list was accepted. The key file must be reachable before submitting, otherwise the endpoint
+answers `403`.
+
+### 30.3 Not done here
+
+- Submission is triggered only by requests for `sitemap.xml`; publishing a new page does not submit it by itself.
+- Whether Bing and Yandex actually crawl and index the URLs can only be seen in their webmaster tools or in search
+  results; the `200`/`202` response means the list was accepted, not that the pages are indexed.

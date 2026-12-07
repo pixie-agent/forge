@@ -4,6 +4,10 @@ This file records user-visible platform, deployment, security, and licensing cha
 
 ## Unreleased
 
+### Added
+
+- IndexNow support for faster discovery by Bing and Yandex: the Worker serves the key file at `GET /<key>.txt` and, when `sitemap.xml` is requested on the production host, submits the sitemap URLs to `api.indexnow.org` (at most once per Worker instance per 6 hours; staging never submits). The key comes from the new `INDEXNOW_KEY` variable.
+
 ### Changed
 
 - The repository overview now opens with what Forge does for users, with screenshots of live sites; the technical documentation follows below.
