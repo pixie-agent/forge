@@ -607,6 +607,7 @@ export const de: Record<DictKey, string> = {
   'pricing.subtitle': 'Guthaben wird pro Generierung verbraucht. Kaufen Sie ein Guthabenpaket einmalig oder abonnieren Sie monatlich. Alle Preise in USD.',
   'pricing.included': 'Sie erhalten {credits} Gratisguthaben bei der Registrierung',
   'pricing.note': 'Zahlung, Rechnungsstellung, Steuern und Rückerstattungen übernimmt Creem als Merchant of Record. Auf Ihrer Kreditkartenabrechnung erscheint Creem, nicht Forge.',
+  'pricing.siteBadge': 'Von einem kostenlosen Konto veröffentlichte Websites zeigen in der Ecke der Seite einen kleinen „Built with Forge“-Link. Sobald Sie bezahlt haben, wird der Link von allen Ihren Websites entfernt.',
   'pricing.viewFull': 'Vollständige Preise ansehen',
   'pricing.cta': 'Kostenlos registrieren und loslegen',
   'pricing.loadFailed': 'Die Preise konnten nicht geladen werden. Bitte versuchen Sie es später erneut.',

@@ -119,7 +119,12 @@
     // IndexNow(Bing / Yandex 等支持的开放协议,无需账号):32 位十六进制密钥,非机密。
     // Worker 在 GET /<key>.txt 返回这个值作为所有权证明,并在 sitemap.xml 被请求时向
     // api.indexnow.org 提交站点地图里的地址(每个 Worker 实例 6 小时内最多一次)。见 docs/FORGE2.md §30
-    "INDEXNOW_KEY": "8b7bc1e749c9dfb7d7e6adb3a4b29166"
+    "INDEXNOW_KEY": "8b7bc1e749c9dfb7d7e6adb3a4b29166",
+    // "Built with Forge" link in the corner of published sites (not a secret). Unset or "on" = on; set it to
+    // "off" and deploy to switch the whole environment off without a code change. It only affects projects
+    // published (or re-published) after the feature shipped whose owner has never paid. See src/lib/siteBadge.ts
+    // and docs/FORGE2.md §31. Run db/schema.migrate-site-badge.sql before deploying this code.
+    "SITE_BADGE": "on"
   },
   // 交付不依赖长连接:agent 在 Cloud Run 跑,通过 /internal 回调写进度与最终结果;
   // cron 每分钟按心跳巡检,执行体失联/超龄的任务判死解锁(见 docs/FORGE2.md)
@@ -200,7 +205,10 @@
         "WEB_ANALYTICS_TOKEN": "42bbc1ee69524c2e8c8a464a2253d1dc",
         // IndexNow 密钥,与生产不同的随机值;代码只在请求 Host 是 app.1forgen.site 时才真正提交,
         // 所以 staging 上它只用于验证 /<key>.txt 路由本身
-        "INDEXNOW_KEY": "853983e985ef7106ef59eff5d188e034"
+        "INDEXNOW_KEY": "853983e985ef7106ef59eff5d188e034",
+        // Same value as production (vars are not inherited, so both environments declare it); "off" + a staging
+        // deploy switches the link off for the whole staging environment
+        "SITE_BADGE": "on"
       }
     }
   }

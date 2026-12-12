@@ -604,6 +604,7 @@ export const en: Record<DictKey, string> = {
   'pricing.subtitle': 'Credits are consumed per generation. Buy a one-time credit pack or subscribe monthly. All prices are in USD.',
   'pricing.included': 'Get {credits} free credits when you sign up',
   'pricing.note': 'Payment, invoicing, tax and refunds are handled by Creem as Merchant of Record. Your card statement will show Creem, not Forge.',
+  'pricing.siteBadge': 'Sites published from a free account show a small “Built with Forge” link in the corner of the page. Once you have paid, the link is removed from all of your sites.',
   'pricing.viewFull': 'View full pricing',
   'pricing.cta': 'Sign up free and start building',
   'pricing.loadFailed': 'Failed to load pricing. Please try again later.',

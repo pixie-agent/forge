@@ -607,6 +607,7 @@ export const ja: Record<DictKey, string> = {
   'pricing.subtitle': 'クレジットは生成ごとに消費されます。一次性のパックを購入するか、月額サブスクリプションをお選びください。価格はすべて米ドルです。',
   'pricing.included': '新規登録で {credits} クレジット進呈',
   'pricing.note': '決済・請求書・税務・返金は Creem(Merchant of Record / 記録商戶)が処理します。クレジットカードの明細には Forge ではなく Creem が表示されます。',
+  'pricing.siteBadge': '無料アカウントで公開したサイトには、ページの隅に小さな「Built with Forge」リンクが表示されます。お支払い後は、あなたのすべてのサイトからリンクが消えます。',
   'pricing.viewFull': '詳しい料金を見る',
   'pricing.cta': '無料で登録して生成を始める',
   'pricing.loadFailed': '料金の読み込みに失敗しました。しばらくしてから再試行してください。',

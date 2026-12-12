@@ -18,7 +18,7 @@
 
 import { Hono } from 'hono'
 import type { Env } from '../types'
-import { GITHUB_URL, SCENARIOS, SHOWCASE, SITE_ORIGIN, findScenario, type Scenario, type ScenarioCopy, type SeoLang } from '../lib/seopages'
+import { GITHUB_URL, SCENARIOS, SHOWCASE, SITE_BADGE_FAQ, SITE_ORIGIN, findScenario, type Scenario, type ScenarioCopy, type ScenarioFaq, type SeoLang } from '../lib/seopages'
 import { publicSiteOrigin } from '../lib/slug'
 import { analyticsSnippet } from '../lib/analytics'
 import { indexNowRoutes, submitToIndexNow } from '../lib/indexnow'
@@ -73,7 +73,7 @@ function tryUrl(scenarioId: string): string {
   return `${SITE_ORIGIN}/?${params.toString()}`
 }
 
-const LASTMOD = '2026-12-05'
+const LASTMOD = '2026-12-12'
 
 // ─────────────────────────── 页面公共片段 ───────────────────────────
 
@@ -157,11 +157,11 @@ function caseUrl(origin: string, slug: string): string {
 }
 
 /** FAQPage 结构化数据:让搜索引擎把常见问题展示成可展开的问答(独立于下面的 SoftwareApplication) */
-function faqJsonLd(copy: ScenarioCopy): string {
+function faqJsonLd(faq: ScenarioFaq[]): string {
   return jsonLd({
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
-    mainEntity: copy.faq.map((f) => ({
+    mainEntity: faq.map((f) => ({
       '@type': 'Question',
       name: f.question,
       acceptedAnswer: { '@type': 'Answer', text: f.answer },
@@ -195,9 +195,9 @@ function renderScenario(copy: ScenarioCopy, scenario: Scenario, lang: SeoLang, o
   const steps = (items: { title: string; body: string }[]) =>
     items.map((b) => `<li><strong>${esc(b.title)}</strong><p>${esc(b.body)}</p></li>`).join('')
   const list = (items: string[]) => items.map((i) => `<li>${esc(i)}</li>`).join('')
-  const faq = copy.faq
-    .map((f) => `<details><summary>${esc(f.question)}</summary><p>${esc(f.answer)}</p></details>`)
-    .join('')
+  // The page's own questions plus the one every scenario page carries (the "Built with Forge" link on free sites)
+  const questions = [...copy.faq, SITE_BADGE_FAQ[lang]]
+  const faq = questions.map((f) => `<details><summary>${esc(f.question)}</summary><p>${esc(f.answer)}</p></details>`).join('')
   const caseCards = cases
     .map(
       (ref) =>
@@ -224,7 +224,7 @@ function renderScenario(copy: ScenarioCopy, scenario: Scenario, lang: SeoLang, o
 <meta name="twitter:card" content="summary">
 <style>${PAGE_CSS}</style>
 <script type="application/ld+json">${scenarioJsonLd(copy, urls, scenario)}</script>
-<script type="application/ld+json">${faqJsonLd(copy)}</script>
+<script type="application/ld+json">${faqJsonLd(questions)}</script>
 ${analyticsSnippet(analyticsToken, { spa: false })}
 </head>
 <body>
@@ -378,6 +378,7 @@ app.get('/llms.txt', (c) => {
     '- Each generation or edit costs 1 credit. A failed or stopped run is not charged.',
     '- One-time credit packs: 20 credits for $9, 60 credits for $25, 200 credits for $79.',
     '- Monthly plans: Plus, 50 credits per month for $19; Pro, 150 credits per month for $49.',
+    '- Sites published from a free account show a small “Built with Forge” link in the corner of the page; it is removed once you have paid.',
     `- Current prices: ${origin}/api/billing/plans`,
     '',
     'Example sites built with Forge:',

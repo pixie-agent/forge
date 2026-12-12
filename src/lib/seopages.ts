@@ -26,6 +26,22 @@ export interface ScenarioFaq {
   answer: string
 }
 
+/**
+ * The one FAQ entry every scenario page ends with (and that its FAQPage structured data carries): the "Built with
+ * Forge" link on sites of free accounts. Written once here and appended by the renderer (src/routes/seo.ts); the
+ * rule itself is in src/lib/siteBadge.ts. The wording matches `pricing.siteBadge` in web/src/lib/i18n/.
+ */
+export const SITE_BADGE_FAQ: Record<SeoLang, ScenarioFaq> = {
+  en: {
+    question: 'Does my website show a Forge link or badge?',
+    answer: 'A site published from a free account shows a small “Built with Forge” link in the corner of the page. Once you have paid, the link is removed from all of your sites.',
+  },
+  zh: {
+    question: '我的网站会显示 Forge 的链接吗?',
+    answer: '免费账号发布的网站会在页面角落显示一个「由 Forge 生成」的小链接;付费后,你的所有网站都不再显示。',
+  },
+}
+
 /** 一个场景页(一种语言)的全部文案 */
 export interface ScenarioCopy {
   /** <title>,控制在 60 个字符左右 */
