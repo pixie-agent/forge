@@ -10,6 +10,7 @@ import { logEvent } from '../lib/events'
 import { createZip } from '../lib/zip'
 import { newUniqueSlug, publicSiteUrl, validateSlug } from '../lib/slug'
 import { CF_ERR, deleteCustomHostname, SaasError } from '../lib/saas'
+import { markPublished } from '../lib/publish'
 
 const app = new Hono<AppEnv>()
 app.use('*', requireUser)
@@ -252,14 +253,7 @@ app.post('/:id/publish', async (c) => {
     .bind(project.id, version)
     .first()
   if (!exists) return c.json({ error: '要发布的版本不存在' }, 404)
-  await c.env.DB
-    .prepare(
-      `UPDATE projects SET status = 'published', published_version = ?,
-         published_at = COALESCE(published_at, datetime('now')), updated_at = datetime('now')
-       WHERE id = ?`
-    )
-    .bind(version, project.id)
-    .run()
+  await markPublished(c.env.DB, project.id, version)
   await logEvent(c.env.DB, c.get('user').id, 'publish', { projectId: project.id, version })
   const url = publicSiteUrl(project.slug, c.env.PUBLIC_BASE_URL)
   return c.json({ slug: project.slug, url, published_version: version })

@@ -64,6 +64,10 @@ export type Env = {
   /** IndexNow key (vars, not a secret): 32 hex characters. Served at GET /<key>.txt and sent along with each
    *  submission to the search engines (docs/FORGE2.md §30). Empty = no key file, and nothing is ever submitted. */
   INDEXNOW_KEY?: string
+  /** "Built with Forge" link on published sites (vars, not a secret). Unset = on; `off` (or `0` / `false` / `no`) =
+   *  off for the whole environment. Only projects published after the feature shipped, whose owner has never paid,
+   *  carry it (src/lib/siteBadge.ts, docs/FORGE2.md §31). */
+  SITE_BADGE?: string
 }
 
 export interface SessionUser {

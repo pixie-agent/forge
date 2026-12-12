@@ -608,6 +608,7 @@ export const zh = {
   'pricing.subtitle': '按生成次数消耗积分:可以购买一次性充值包,也可以按月订阅。所有价格以美元结算。',
   'pricing.included': '免费注册即送 {credits} 积分',
   'pricing.note': '收款、发票、税务与退款由 Creem(记录商户 / Merchant of Record)代为处理:你的信用卡账单上显示的是 Creem 而不是本站。',
+  'pricing.siteBadge': '免费账号发布的网站会在页面角落显示一个「由 Forge 生成」的小链接;付费后,你的所有网站都不再显示。',
   'pricing.viewFull': '查看完整价格',
   'pricing.cta': '免费注册,开始生成',
   'pricing.loadFailed': '价格加载失败,请稍后重试',

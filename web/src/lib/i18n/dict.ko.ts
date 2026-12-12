@@ -609,6 +609,7 @@ export const ko: Record<DictKey, string> = {
   'pricing.subtitle': '생성 횟수만큼 크레딧을 씁니다. 일회성 크레딧 팩을 사거나 매달 구독할 수 있어요. 모든 가격은 USD입니다.',
   'pricing.included': '가입하면 {credits} 크레딧을 무료로 드려요',
   'pricing.note': '결제, 청구서, 세금, 환불은 Creem이 Merchant of Record로 대신 처리합니다. 카드 명세에는 Forge가 아니라 Creem이 표시됩니다.',
+  'pricing.siteBadge': '무료 계정에서 게시한 사이트에는 페이지 모서리에 작은 "Built with Forge" 링크가 표시됩니다. 결제하면 모든 사이트에서 링크가 사라집니다.',
   'pricing.viewFull': '전체 요금 보기',
   'pricing.cta': '무료로 가입하고 바로 만들기',
   'pricing.loadFailed': '요금을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요',

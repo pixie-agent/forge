@@ -50,7 +50,12 @@ export default function PricingSection() {
         </div>
       </section>
 
-      <p className="text-xs leading-relaxed text-gray-500">{t('pricing.note')}</p>
+      <div className="space-y-2 text-xs leading-relaxed text-gray-500">
+        <p>{t('pricing.note')}</p>
+        {/* The "Built with Forge" link on free sites (src/lib/siteBadge.ts): stated here so the difference between a
+            free and a paid account is visible before signing up */}
+        <p>{t('pricing.siteBadge')}</p>
+      </div>
     </div>
   )
 }

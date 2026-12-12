@@ -653,6 +653,7 @@ export const nl: Record<DictKey, string> = {
   'pricing.included': 'Ontvang {credits} gratis credits bij registratie',
   'pricing.note':
     'Betaling, facturering, belasting en refunds worden afgehandeld door Creem als Merchant of Record. Op je creditcardafschrift staat Creem, niet Forge.',
+  'pricing.siteBadge': 'Websites die vanaf een gratis account zijn gepubliceerd, tonen een kleine “Built with Forge”-link in de hoek van de pagina. Zodra je hebt betaald, verdwijnt de link van al je websites.',
   'pricing.viewFull': 'Volledige prijzen bekijken',
   'pricing.cta': 'Registreer gratis en begin met bouwen',
   'pricing.loadFailed': 'Het laden van de prijzen is mislukt. Probeer het later opnieuw.',

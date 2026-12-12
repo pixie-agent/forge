@@ -719,6 +719,7 @@ export const es: Record<DictKey, string> = {
   'pricing.included': 'Recibe {credits} créditos gratis al registrarte',
   'pricing.note':
     'El pago, la facturación, los impuestos y los reembolsos los gestiona Creem como Merchant of Record. En el extracto de tu tarjeta aparecerá Creem, no Forge.',
+  'pricing.siteBadge': 'Los sitios publicados desde una cuenta gratuita muestran un pequeño enlace “Built with Forge” en una esquina de la página. Cuando hayas pagado, el enlace se elimina de todos tus sitios.',
   'pricing.viewFull': 'Ver los precios completos',
   'pricing.cta': 'Regístrate gratis y empieza a construir',
   'pricing.loadFailed':

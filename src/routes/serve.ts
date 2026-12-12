@@ -4,6 +4,9 @@
  *   /s/:slug/*                  旧的路径式发布地址 → 301 到对应的子域名(保留子路径与 query)
  *   /p/:token/*                 草稿预览(env=draft):用签发的 HMAC 令牌定位项目+版本,无需 cookie
  * 产物本体在 R2;入口 HTML 注入 window.__FORGE_API_BASE__ 指向同源 /api 子路径。
+ * The HTML of live pages (env=live) may additionally end with the "Built with Forge" link — depending on the
+ * switch, whether the owner has ever paid and whether the project was published after the feature shipped
+ * (src/lib/siteBadge.ts). Draft previews never carry it.
  */
 
 import { Hono } from 'hono'
@@ -13,6 +16,7 @@ import { CORS_HEADERS, handleAppApi } from '../lib/appdata'
 import { artifactPrefix, contentTypeFor, injectRuntime, normalizeAssetPath, verifyPreviewToken } from '../lib/artifacts'
 import { parseLang, type Lang } from '../lib/i18n'
 import { publicConfig } from '../lib/connectors/store'
+import { injectSiteBadge, siteBadgeDue, siteBadgeEnabled, siteBadgeUrl } from '../lib/siteBadge'
 import { publicSiteUrl, slugFromHost } from '../lib/slug'
 import { hostFromHeader, projectByDomain } from '../lib/domains'
 
@@ -57,11 +61,25 @@ async function serve(c: Context<{ Bindings: Env }>, projectId: string, versionNo
   let connectorsPromise: Promise<Record<string, Record<string, string>>> | null = null
   const connectors = () => (connectorsPromise ??= publicConfig(env, projectId, dataEnv))
 
+  // "Built with Forge" link (src/lib/siteBadge.ts): only ever added to the HTML of live pages.
+  // Eligibility (switch on, published since the feature shipped, owner never paid) is looked up at most once per
+  // request; draft previews and static assets never trigger it. The link points at the platform's own origin
+  // (PUBLIC_BASE_URL, different per environment); when it is not configured the badge is skipped rather than
+  // pointing back at the site itself.
+  const platformOrigin = env.PUBLIC_BASE_URL ? new URL(env.PUBLIC_BASE_URL).origin : ''
+  let badgePromise: Promise<boolean> | null = null
+  const badge = (): Promise<boolean> =>
+    (badgePromise ??=
+      dataEnv === 'live' && platformOrigin && siteBadgeEnabled(env) ? siteBadgeDue(env.DB, projectId) : Promise.resolve(false))
+  const withBadge = (html: string, due: boolean): string =>
+    due ? injectSiteBadge(html, siteBadgeUrl(platformOrigin)) : html
+
   const renderEntry = async (): Promise<Response | null> => {
-    const obj = await env.ARTIFACTS.get(prefix + entry)
+    // The eligibility query runs alongside the R2 read, so the page does not wait for an extra round trip
+    const [obj, due] = await Promise.all([env.ARTIFACTS.get(prefix + entry), badge()])
     if (!obj) return null
     const html = injectRuntime(await obj.text(), apiBase, dataEnv, title, await connectors(), lang)
-    return new Response(html, {
+    return new Response(withBadge(html, due), {
       headers: {
         ...ASSET_CORS,
         'Content-Type': 'text/html; charset=utf-8',
@@ -77,7 +95,9 @@ async function serve(c: Context<{ Bindings: Env }>, projectId: string, versionNo
   const obj = await env.ARTIFACTS.get(prefix + clean)
   if (obj) {
     const isHtml = contentTypeFor(clean).startsWith('text/html')
-    const body = isHtml ? injectRuntime(await obj.text(), apiBase, dataEnv, title, await connectors(), lang) : obj.body
+    const body = isHtml
+      ? withBadge(injectRuntime(await obj.text(), apiBase, dataEnv, title, await connectors(), lang), await badge())
+      : obj.body
     return new Response(body, {
       headers: {
         ...ASSET_CORS,

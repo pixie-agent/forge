@@ -2252,3 +2252,141 @@ answers `403`.
 - Submission is triggered only by requests for `sitemap.xml`; publishing a new page does not submit it by itself.
 - Whether Bing and Yandex actually crawl and index the URLs can only be seen in their webmaster tools or in search
   results; the `200`/`202` response means the list was accepted, not that the pages are indexed.
+
+## 31. "Built with Forge" link on the sites of free accounts (2026-12-12)
+
+Goal: a site that Forge publishes for someone who has never paid carries a small link back to the platform, so that
+every published site can bring the next user — and removing the link is one more reason to pay. Sites of paying
+users carry nothing. The code is `src/lib/siteBadge.ts`; it is added by the Worker, never by the model, so generated
+content cannot drop or alter it.
+
+### 31.1 Who carries it
+
+All three must hold. They are evaluated on **every HTML response of a live page**, so a change takes effect on the
+next page view without a re-publish:
+
+1. **The switch is on.** Var `SITE_BADGE`: unset or `on` means on; `off` (also `0`, `false`, `no`) means off. One
+   line in `wrangler.jsonc`, written for both environments like every var.
+2. **The project was published after the feature shipped**: `projects.last_published_at IS NOT NULL`. The column is
+   new (`db/schema.migrate-site-badge.sql`), it is `NULL` for every project that exists today, and every publish
+   overwrites it (`markPublished` in `src/lib/publish.ts`). A site published before the launch therefore keeps its
+   pages unchanged until its owner presses Publish again. `published_at` — the first-publish time the dashboard
+   relies on — is not moved by a re-publish.
+3. **The owner has never paid**: no `orders` row with `status = 'paid'` and no `subscriptions` row with
+   `status = 'active'`.
+
+How the rule reads in edge cases:
+
+- A pending order is not a payment; a refunded order no longer counts. A plan granted from the admin console is a
+  `subscriptions` row with `status = 'active'`, so it removes the link too.
+- `trialing` subscriptions are not `active`: a user in a free trial still carries the link, although
+  `activePlan()` already treats a trial as paying. This follows the rule as it was specified; change the query if
+  trials should be exempt.
+- The paid state is per owner: paying removes the link from **all** of their sites at once, including the ones that
+  opted in earlier. A refund or a cancelled subscription brings the link back on those sites.
+- Draft previews (`/p/:token`) never carry the link, whatever the state.
+
+### 31.2 Where it is added
+
+In `serve()` (`src/routes/serve.ts`), while a live page's HTML is assembled: after `injectRuntime()` and before the
+`Response` is built, `injectSiteBadge()` appends the markup in front of `</body>`. Nothing is stored in the artifact
+in R2 — the same build output is served with or without the link.
+
+- **Caching.** Entry HTML is already `Cache-Control: no-store` and assembled per request; the immutable `assets/*`
+  files are not touched. No cache is invalidated.
+- **Cost.** The eligibility query is one indexed `SELECT` per request. It runs in parallel with the R2 read
+  (`Promise.all`), is shared by the entry and any other HTML object of the same request, and does not run at all for
+  static assets and draft previews. About 11 KB of markup are added to the page (about 4.5 KB compressed together
+  with it).
+- **Failure isolation.** `siteBadgeDue` never throws: without the column (Worker deployed before the migration) or
+  on a database error it logs one `console.warn` and the page is served without the link. Publishing is not
+  protected this way — `markPublished` needs the column — so an existing database must be migrated before the Worker
+  is deployed.
+- **Headers are unchanged.** Same CSP `sandbox …` (the inline script runs under `allow-scripts`; the link's new tab
+  leaves the sandbox through `allow-popups-to-escape-sandbox`), same `nosniff` and CORS headers.
+- **The link** points at the platform of the same environment, built from the origin of `PUBLIC_BASE_URL`, so
+  production yields exactly
+  `https://app.1forgen.site/?utm_source=site-badge&utm_medium=referral&utm_campaign=built-with`. The UTM names are
+  the ones §28 reads, so a visitor who signs up after clicking is stored with `users.signup_source = 'site-badge'`
+  and appears as a group of its own in the admin dashboard (the grouping is dynamic, nothing to add). Because of
+  `rel="noreferrer"`, `signup_referrer` stays empty for these signups: they are attributed by `utm_source` only.
+- **Wording** follows the page's own `<html lang>`: `zh…` → 「由 Forge 生成」, anything else (or no `lang`) →
+  "Built with Forge". The language of a generated site is decided independently of the UI language (§17.8), so the
+  page's attribute is the only reliable source.
+
+### 31.3 What it does on the page
+
+`siteBadgeHtml` is a fixed `<forge-badge>` element in the bottom-right corner containing the link, followed by one
+inline script. The link is styled inline with `!important`, so it already works where JavaScript is disabled; the
+script only makes it behave well on pages it did not design:
+
+- **Size and isolation.** A 24 px pill with 11 px text, 8 px from the edges, translucent. The script moves the link
+  into a closed shadow root: the site's CSS and scripts can neither restyle nor read it, and the site's own
+  stylesheets do not reach it.
+- **It does not cover the site's floating UI.** Floating elements of the site — `position: fixed`, or a sticky bar
+  pressed against an edge: chat and back-to-top buttons, cookie banners, toasts, bottom navigation — are found by
+  comparing boxes (one rect per element on the page), so an overlap of a few pixels is seen too, and what is found
+  is confirmed by hit-testing. The badge moves up along the right edge until nothing floats under it; if that would
+  push it more than 45% of the viewport height it tries the bottom-left corner; if neither works (a modal, a drawer
+  or a cookie wall is open) it disappears until the overlay is gone. Elements in normal flow do not count: page
+  content scrolls beneath a fixed badge by design.
+- **Colour.** It reads the background under itself and picks a light or a dark pill, so it stays legible and quiet
+  on both. Photos and gradients are left alone (the current colour is kept).
+- **When it re-runs.** Load, resize, scroll, elements added or removed, class or style changes, the start and end
+  of CSS transitions and animations, plus a few timed follow-ups. A full pass costs about 1 ms on a 1,200-element
+  page; a scroll frame only samples five points under the badge and takes a full look a few times a second.
+- **It fails safe.** Every step is wrapped; if anything throws, the statically positioned link stays and the page
+  is not affected.
+
+### 31.4 Rollout and the switch
+
+```bash
+npm run db:migrate:site-badge:staging   # first: publishing needs the column
+npm run typecheck && npm run build && npm run deploy:staging
+```
+
+Production's `SITE_BADGE` is `on` in `wrangler.jsonc`, so the link goes live for production when this reaches
+`main` and is deployed (after `db:migrate:site-badge:remote`). Turning it off is one line for the environment in
+question — `"SITE_BADGE": "off"` — and a deploy; no code change, no re-publish.
+
+### 31.5 Where the rule is stated to users
+
+One sentence in the pricing section of the landing and pricing pages (`pricing.siteBadge`, all 11 dictionaries), the
+last entry of every scenario page's FAQ (`SITE_BADGE_FAQ` in `src/lib/seopages.ts`, also in its `FAQPage`
+structured data), and one line in `llms.txt`.
+
+### 31.6 Limits
+
+- Ordinary page content that happens to lie in the corner (the end of a text line) is covered by the badge; only
+  floating UI is avoided.
+- The homepage showcase links to live sites: a featured site of a free user shows the badge when visited.
+- The link exists only in served HTML. A downloaded source export does not contain it, and neither does a draft
+  preview.
+
+### 31.7 Verified on staging (2026-12-12)
+
+- **Migration & deploy:** `npm run db:migrate:site-badge:staging` applied to staging D1 (`forge-v2-staging`), then
+  `npm run deploy:staging`. Confirmed `app.1forgen.site/api/auth/config` still answers `production` and
+  `app-staging.1forgen.site/api/auth/config` answers `staging`.
+- **Pre-launch sites unchanged:** `27yemy3a.app-staging.1forgen.site` and `hello.app-staging.1forgen.site` (both
+  published before launch with `last_published_at IS NULL`) returned HTML byte-identical to pre-deploy snapshots,
+  with unchanged CSP and `Cache-Control: no-store`.
+- **Free site newly published:** cloned the showcase project under a never-paid test account
+  (`site-badge-owner@example.com`), committed and published to `https://site-badge-demo.app-staging.1forgen.site`.
+  Served HTML carries `<forge-badge>` (`由 Forge 生成` for `lang="zh-CN"`, 4,571 B Brotli over the wire, unchanged
+  CSP and `Cache-Control`). Verified with headless Chrome on desktop (1280×800) and mobile (390×844): quiet corner
+  pill, switches automatically from light to dark over the dark footer, non-blocking, zero page errors.
+- **Click & signup attribution:** clicking the badge in headless Chrome opened
+  `https://app-staging.1forgen.site/?utm_source=site-badge&utm_medium=referral&utm_campaign=built-with` in a new
+  tab with `window.opener === null` and empty `document.referrer`; registering `site-badge-signup@example.com`
+  through the staging UI stored `signup_source = 'site-badge'`, `signup_medium = 'referral'`,
+  `signup_campaign = 'built-with'`, `signup_referrer = NULL` in staging D1.
+- **Paid state & switch:** inserting a `status = 'paid'` order or a `status = 'active'` subscription for
+  `site-badge-owner@example.com` removed the badge on the next request without re-publishing; refunding/deleting the
+  temporary rows restored it. Setting staging `SITE_BADGE` to `"off"` and deploying removed the badge across staging;
+  restoring `"on"` brought it back.
+- **Pricing, FAQ & llms.txt:** verified on staging `/pricing`, `/ai-website-builder`, `/zh/ai-website-builder`
+  (visible `<details>` + `FAQPage` JSON-LD) and `/llms.txt`.
+- **Unit & serving tests:** `node --test scripts/verify/site-badge.test.ts scripts/verify/site-badge-serve.test.ts`
+  (18/18 pass).
+
