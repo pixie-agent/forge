@@ -1,0 +1,698 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Forge — Marketing scenario proposal</title>
+<style>
+  :root {
+    color-scheme: light;
+    --surface: #fcfcfb;
+    --surface-2: #f3f3f0;
+    --surface-3: #e9e9e5;
+    --line: #dedcd6;
+    --ink: #0b0b0b;
+    --ink-2: #52514e;
+    --ink-3: #7a7974;
+    --accent: #2a78d6;
+    --accent-track: #dbe8f8;
+    --accent-soft: #eaf2fc;
+    --ok: #008300;
+    --ok-soft: #e6f3e6;
+    --warn: #b45309;
+    --warn-soft: #fdf1e3;
+    --bad: #c52828;
+    --bad-soft: #fbe9e9;
+    --code-bg: #f6f6f3;
+    --shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 14px rgba(0,0,0,.05);
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --r: 10px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --surface: #1a1a19; --surface-2: #232322; --surface-3: #2c2c2a;
+      --line: #3a3a37; --ink: #f0efec; --ink-2: #c3c2b7; --ink-3: #8f8e86;
+      --accent: #3987e5; --accent-track: #1f3552; --accent-soft: #17263a;
+      --ok: #4ec24e; --ok-soft: #16301a; --warn: #f0a04a; --warn-soft: #3a2a14;
+      --bad: #f07575; --bad-soft: #3b1c1c; --code-bg: #232322;
+      --shadow: 0 1px 2px rgba(0,0,0,.4), 0 4px 14px rgba(0,0,0,.35);
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --surface: #1a1a19; --surface-2: #232322; --surface-3: #2c2c2a;
+    --line: #3a3a37; --ink: #f0efec; --ink-2: #c3c2b7; --ink-3: #8f8e86;
+    --accent: #3987e5; --accent-track: #1f3552; --accent-soft: #17263a;
+    --ok: #4ec24e; --ok-soft: #16301a; --warn: #f0a04a; --warn-soft: #3a2a14;
+    --bad: #f07575; --bad-soft: #3b1c1c; --code-bg: #232322;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 4px 14px rgba(0,0,0,.35);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+  body { margin: 0; background: var(--surface); color: var(--ink); font: 16px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code, pre { font-family: var(--mono); }
+  code { background: var(--code-bg); padding: .1em .35em; border-radius: 4px; font-size: .9em; }
+  pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; overflow: auto; font-size: 13px; line-height: 1.55; margin: 0; }
+  pre code { background: none; padding: 0; font-size: inherit; }
+  h1, h2, h3 { line-height: 1.2; margin: 0; letter-spacing: -.01em; }
+  h1 { font-size: 34px; font-weight: 650; }
+  h2 { font-size: 24px; font-weight: 650; }
+  h3 { font-size: 17px; font-weight: 650; }
+  p { margin: 0; }
+  ul { margin: 0; padding-left: 20px; }
+  li { margin: 4px 0; }
+  .card { overflow-x: auto; }               /* a wide table scrolls inside its card instead of widening the page */
+  table { width: 100%; border-collapse: collapse; font-size: 14.5px; min-width: 460px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 650; color: var(--ink-2); font-size: 13px; text-transform: none; }
+  tr:last-child td { border-bottom: 0; }
+
+  /* ---------- Top bar ---------- */
+  .topbar { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 56px; padding: 0 24px; background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 15px; }
+  .brand .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+  .brand .sub { color: var(--ink-3); font-weight: 500; }
+  .topbar .actions { display: flex; gap: 8px; align-items: center; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 500 13.5px var(--sans); cursor: pointer; }
+  .btn:hover { background: var(--surface-3); }
+  .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* ---------- Layout ---------- */
+  .layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 40px; max-width: 1240px; margin: 0 auto; padding: 32px 24px 80px; }
+  nav.toc { position: sticky; top: 88px; align-self: start; font-size: 13.5px; }
+  nav.toc .t { color: var(--ink-3); font-size: 12px; font-weight: 650; margin-bottom: 8px; }
+  nav.toc a { display: block; padding: 6px 10px; margin-left: -10px; border-radius: 6px; color: var(--ink-2); }
+  nav.toc a:hover { background: var(--surface-2); text-decoration: none; color: var(--ink); }
+  nav.toc a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  nav.toc a .n { display: inline-block; width: 20px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  nav.toc a.active .n { color: var(--accent); }
+  main { min-width: 0; max-width: 860px; }
+  section { min-width: 0; }
+  section > * { min-width: 0; max-width: 100%; }
+  section { padding: 36px 0; border-top: 1px solid var(--line); }
+  section:first-of-type { border-top: 0; padding-top: 8px; }
+  .kicker { color: var(--accent); font-weight: 650; font-size: 12.5px; letter-spacing: .04em; text-transform: uppercase; margin-bottom: 8px; }
+  .lead { color: var(--ink-2); font-size: 17px; margin-top: 12px; max-width: 70ch; }
+  .gap { display: grid; gap: 16px; margin-top: 20px; }
+  .gap > *, .row > *, .code-grid > * { min-width: 0; }
+  .row { display: grid; gap: 16px; }
+  .two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } nav.toc { display: none; } .two, .three { grid-template-columns: 1fr; } }
+  .card { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r); padding: 18px 20px; }
+  .card.white { background: var(--surface); box-shadow: var(--shadow); }
+  .card h3 { margin-bottom: 8px; }
+  .card p + p { margin-top: 8px; }
+  .muted { color: var(--ink-3); }
+  .small { font-size: 13.5px; }
+  .tag { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--surface-3); color: var(--ink-2); white-space: nowrap; }
+  .tag.ok { background: var(--ok-soft); color: var(--ok); }
+  .tag.warn { background: var(--warn-soft); color: var(--warn); }
+  .tag.bad { background: var(--bad-soft); color: var(--bad); }
+  .tag.accent { background: var(--accent-soft); color: var(--accent); }
+  .callout { border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 var(--r) var(--r) 0; padding: 14px 18px; margin-top: 20px; }
+  .callout strong { font-weight: 650; }
+  .callout.warn { border-color: var(--warn); background: var(--warn-soft); }
+  .callout.ok { border-color: var(--ok); background: var(--ok-soft); }
+
+  /* ---------- Stat tiles ---------- */
+  .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 20px; }
+  @media (max-width: 760px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .tile { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; }
+  .tile .label { font-size: 13px; color: var(--ink-2); }
+  .tile .value { font-size: 30px; font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.15; margin-top: 4px; }
+  .tile .note { font-size: 12.5px; color: var(--ink-3); margin-top: 4px; }
+  .tile.bad .value { color: var(--bad); }
+
+  /* ---------- Bar comparison ---------- */
+  .bars { margin-top: 20px; }
+  .bar-row { display: grid; grid-template-columns: 150px 1fr 84px; align-items: center; gap: 12px; padding: 8px 0; font-size: 14px; }
+  .bar-track { height: 24px; background: var(--surface-3); border-radius: 6px; overflow: hidden; }
+  .bar-fill { height: 100%; background: var(--accent); border-radius: 0 4px 4px 0; min-width: 3px; }
+  .bar-val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .bar-row.emph .bar-track { background: var(--accent-track); }
+  .bar-note { font-size: 13px; color: var(--ink-3); margin-top: 8px; }
+
+  /* ---------- Pipeline diagram ---------- */
+  .pipe { display: flex; align-items: stretch; gap: 6px; margin-top: 22px; overflow-x: auto; padding: 12px 2px 8px; min-width: 0; max-width: 100%; }
+  .pipe .node { flex: 1 1 0; min-width: 104px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 10px 10px; position: relative; }
+  .pipe .node .id { font: 650 12.5px var(--mono); }
+  .pipe .node .role { font-size: 11.5px; line-height: 1.35; color: var(--ink-2); margin-top: 3px; }
+  .pipe .node .io { font: 11px var(--mono); color: var(--ink-3); margin-top: 8px; line-height: 1.4; overflow: hidden; }
+  .pipe .node.marketing { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .pipe .node.build { background: var(--surface-3); border-style: dashed; }
+  .pipe .node.gate { background: var(--surface-3); border-style: dashed; }
+  .pipe .arrow { display: flex; align-items: center; color: var(--ink-3); font-size: 18px; flex: 0 0 auto; }
+  .pipe .node .badge { position: absolute; top: -10px; right: 10px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 14px; font-size: 13px; color: var(--ink-2); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .sw { width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--line); background: var(--surface-2); }
+  .sw.acc { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .sw.dash { background: var(--surface-3); border-style: dashed; }
+
+  /* ---------- Flow (end-to-end) ---------- */
+  .flow { margin-top: 18px; display: grid; gap: 0; }
+  .step { display: grid; grid-template-columns: 36px 1fr; gap: 14px; }
+  .step .rail { display: flex; flex-direction: column; align-items: center; }
+  .step .num { width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #fff; font: 650 13px var(--sans); display: grid; place-items: center; }
+  .step .vline { flex: 1; width: 2px; background: var(--line); margin: 4px 0; }
+  .step:last-child .vline { display: none; }
+  .step .body { padding-bottom: 18px; }
+  .step .body h3 { margin-bottom: 4px; }
+  .step .where { font: 12.5px var(--mono); color: var(--ink-3); margin-top: 6px; }
+
+  /* ---------- Diff-ish code blocks ---------- */
+  .code-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+  @media (max-width: 760px) { .code-grid { grid-template-columns: 1fr; } }
+  .code-grid figure { margin: 0; min-width: 0; }
+  .code-grid figcaption { font-size: 12.5px; font-weight: 650; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+  .c-mut { color: var(--ink-3); }
+  .c-acc { color: var(--accent); }
+  .c-add { color: var(--ok); }
+  .c-del { color: var(--bad); }
+
+  /* ---------- Mockup ---------- */
+  .mock { margin-top: 20px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 16px 18px; }
+  .mock .box { border: 1px solid var(--line); border-radius: var(--r); padding: 14px; background: var(--surface-2); }
+  .mock .seg { display: inline-flex; background: var(--surface-3); border-radius: 8px; padding: 3px; gap: 2px; margin-bottom: 10px; }
+  .mock .seg button { height: 32px; padding: 0 14px; border: 0; border-radius: 6px; background: transparent; color: var(--ink-2); font: 600 13.5px var(--sans); cursor: pointer; }
+  .mock .seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .mock .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .mock textarea { width: 100%; min-height: 96px; resize: vertical; border: 0; background: transparent; color: var(--ink); font: 15px/1.5 var(--sans); padding: 6px 2px; }
+  .mock textarea:focus { outline: none; }
+  .mock .foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid var(--line); padding-top: 10px; flex-wrap: wrap; }
+  .mock .cta { height: 36px; padding: 0 16px; border-radius: 8px; background: var(--accent); color: #fff; border: 0; font: 600 13.5px var(--sans); cursor: pointer; }
+  .mock .chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; font-size: 13px; color: var(--ink-2); }
+  .mock .chips span { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+  .mock .preview { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; font-size: 13.5px; }
+  .mock .preview .linkcard { display: grid; grid-template-columns: 120px 1fr; gap: 12px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); max-width: 460px; }
+  .mock .preview .thumb { background: linear-gradient(135deg, #2a78d6, #6250d6); min-height: 64px; }
+  .mock .preview .meta { padding: 10px 12px; }
+  .mock .preview .meta .t { font-weight: 650; font-size: 14px; }
+  .mock .preview .meta .d { font-size: 12.5px; color: var(--ink-2); }
+  .mock .preview .meta .u { font-size: 12px; color: var(--ink-3); margin-top: 2px; }
+
+  /* ---------- Decision list ---------- */
+  .decision { display: grid; grid-template-columns: 28px 1fr; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .decision:last-child { border-bottom: 0; }
+  .decision .mark { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--accent); display: grid; place-items: center; font: 650 12px var(--sans); color: var(--accent); }
+  .decision .rec { color: var(--ink-2); font-size: 14.5px; margin-top: 4px; }
+  .footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink-3); }
+
+  /* ---------- Print ---------- */
+  @media print {
+    :root, :root[data-theme="dark"] { color-scheme: light; --surface: #fff; --surface-2: #f6f6f3; --surface-3: #ececea; --line: #d9d7d1; --ink: #000; --ink-2: #444; --ink-3: #6b6a66; --accent: #2a78d6; --accent-track: #dbe8f8; --accent-soft: #eaf2fc; --ok: #008300; --ok-soft: #e6f3e6; --warn: #b45309; --warn-soft: #fdf1e3; --bad: #c52828; --bad-soft: #fbe9e9; --code-bg: #f6f6f3; --shadow: none; }
+    .topbar, nav.toc { display: none !important; }
+    .layout { display: block; padding: 0; max-width: none; }
+    main { max-width: none; }
+    section { break-inside: avoid-page; padding: 20px 0; }
+    pre, .card, .mock, .tile, .pipe .node { break-inside: avoid; }
+    pre { white-space: pre-wrap; word-break: break-word; }
+    .pipe { overflow: visible; }
+    a { color: inherit; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="dot" aria-hidden="true"></span>Forge <span class="sub">· Marketing scenario · proposal v1 · 2026-12-03</span></div>
+  <div class="actions">
+    <button class="btn" id="themeBtn" type="button" aria-pressed="false">Dark mode</button>
+    <button class="btn" type="button" onclick="window.print()">Print / PDF</button>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc" aria-label="Sections">
+  <div class="t">CONTENTS</div>
+  <a href="#summary"><span class="n">0</span>One-minute summary</a>
+  <a href="#today"><span class="n">1</span>Where we are today</a>
+  <a href="#measured"><span class="n">2</span>Measured on production</a>
+  <a href="#needs"><span class="n">3</span>What marketing needs</a>
+  <a href="#choice"><span class="n">4</span>Scenario selection</a>
+  <a href="#design"><span class="n">5</span>Design</a>
+  <a href="#delivery"><span class="n">6</span>Delivery side</a>
+  <a href="#ux"><span class="n">7</span>UI</a>
+  <a href="#phasing"><span class="n">8</span>Phasing</a>
+  <a href="#risks"><span class="n">9</span>Risks</a>
+  <a href="#decisions"><span class="n">10</span>Decisions needed</a>
+</nav>
+<main>
+
+<section id="summary">
+  <div class="kicker">Proposal · research only, nothing implemented</div>
+  <h1>Adding a marketing scenario to Forge</h1>
+  <p class="lead">Today every request becomes the same thing: a client-rendered React app with CRUD sections. A marketing page needs the opposite contract — conversion copy, one CTA, a lead form — and it needs share-card and search tags in the <em>served HTML</em>, which the model is not allowed to touch. This is a prompt change <strong>plus</strong> a delivery-side change.</p>
+  <div class="tiles" role="list" aria-label="Headline numbers">
+    <div class="tile bad" role="listitem"><div class="label">Raw HTML of a published site</div><div class="value">0.5–0.6 KB</div><div class="note">3 production sites probed</div></div>
+    <div class="tile bad" role="listitem"><div class="label">Sites with Open Graph tags</div><div class="value">0 / 3</div><div class="note">no share card anywhere</div></div>
+    <div class="tile bad" role="listitem"><div class="label"><code>robots.txt</code> status</div><div class="value">200 HTML</div><div class="note">SPA fallback, all sites</div></div>
+    <div class="tile" role="listitem"><div class="label">Rendered DOM in a browser</div><div class="value">29.5 KB</div><div class="note">the page itself is fine</div></div>
+  </div>
+  <div class="callout">
+    <p><strong>Recommendation in one line.</strong> Ship P0: an explicit <em>App / Marketing</em> scenario choice, a marketing contract for planner + coder + reviewer, and server-side injection of meta / <code>robots.txt</code> / <code>sitemap.xml</code> from a per-project site manifest. No new runtime dependency, the sandbox header stays, and the web scenario is untouched.</p>
+  </div>
+</section>
+
+<section id="today">
+  <div class="kicker">1 · Current state</div>
+  <h2>One pipeline, one contract, one artifact shape</h2>
+  <p class="lead">There is no place to branch by scenario today. Every request — app, portfolio, shop front, SaaS landing — goes through the same five nodes with the same prompts.</p>
+
+  <div class="pipe" aria-label="Current default pipeline">
+    <div class="node"><div class="id">planner</div><div class="role">product manager</div><div class="io">spec.md · plan.json</div></div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="node"><div class="id">coder</div><div class="role">frontend engineer</div><div class="io">src/**</div></div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="node build"><div class="id">baseline</div><div class="role">vite build</div><div class="io">dist/</div></div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="node"><div class="id">reviewer</div><div class="role">design director</div><div class="io">polish only</div></div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="node build"><div class="id">rebuild</div><div class="role">vite build</div><div class="io">rollback on fail</div></div>
+  </div>
+  <div class="legend"><span><i class="sw"></i>agent step</span><span><i class="sw dash"></i>platform build</span></div>
+
+  <div class="gap">
+    <div class="card">
+      <h3>Three places are hardcoded to "app"</h3>
+      <ul>
+        <li><strong>Planner</strong> — persona is <em>"senior product manager / requirements analyst"</em>; it produces a <em>feature list</em> (<code>prompts/system/planner.md</code>).</li>
+        <li><strong>Coder</strong> — the page contract mandates <em>"2–4 real-function sections"</em> and a <code>&lt;StatGrid&gt;</code> backed by real data. A marketing page has nothing to put there, so the rule forces CRUD in (<code>prompts/system/coder.md</code>).</li>
+        <li><strong>Platform files</strong> — <code>index.html</code>, <code>vite.config.js</code> and the template libs are restored before every build. The model cannot add SEO tags or a <code>robots.txt</code> even if asked (<code>agent/src/runner.ts</code> <code>PLATFORM_FILES</code>).</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Data model has no notion of scenario</h3>
+      <ul>
+        <li><code>jobs.type</code> is <code>'generate' | 'chat'</code>; <code>projects</code> has no scenario column (<code>db/schema.sql</code>).</li>
+        <li>Only <code>&lt;title&gt;</code> is injected at delivery, taken from <code>projects.name</code> (<code>src/lib/artifacts.ts</code> <code>injectRuntime</code>).</li>
+        <li>The entry HTML is served with <code>CSP: sandbox allow-scripts …</code> and no <code>allow-same-origin</code> (<code>src/routes/serve.ts</code>) — required for multi-tenant subdomain isolation.</li>
+      </ul>
+    </div>
+  </div>
+  <p class="small muted" style="margin-top:14px">The landing page already leans marketing — "SaaS product landing page" is example 3 — but it is generated with the app contract.</p>
+</section>
+
+<section id="measured">
+  <div class="kicker">2 · Evidence</div>
+  <h2>What a crawler sees on a published site today</h2>
+  <p class="lead">Probed on 2026-12-03 against three featured production sites on <code>&lt;slug&gt;.app.1forgen.site</code>.</p>
+
+  <div class="code-grid">
+    <figure>
+      <figcaption><span class="tag bad">Raw HTML</span> what non-JS fetchers get</figcaption>
+<pre><code>HTTP/2 200
+content-security-policy: sandbox allow-scripts
+  allow-forms allow-popups allow-modals
+cache-control: no-store
+
+<span class="c-mut">&lt;head&gt;</span>
+&lt;script&gt;window.__FORGE_API_BASE__="/api"&lt;/script&gt;
+&lt;title&gt;拾雾茶事&lt;/title&gt;
+&lt;script type="module" src="./assets/index-dhZ.js"&gt;
+<span class="c-mut">&lt;body&gt;</span>
+  &lt;div id="root"&gt;&lt;/div&gt;
+<span class="c-mut">   638 bytes · 5 non-script tags · 0 og: tags</span></code></pre>
+    </figure>
+    <figure>
+      <figcaption><span class="tag ok">Rendered</span> headless Chrome, same URL</figcaption>
+<pre><code>&lt;h1&gt;把海边的雾气,<br>泡进一只杯子里。&lt;/h1&gt;
+&lt;nav&gt;…&lt;/nav&gt;  &lt;section&gt;…&lt;/section&gt;
+&lt;section&gt;…&lt;/section&gt;  &lt;footer&gt;…&lt;/footer&gt;
+
+<span class="c-mut">29,582 bytes · 317 tags · h1 present</span>
+<span class="c-mut">meta description: 1 of 3 sites (by luck)</span></code></pre>
+    </figure>
+  </div>
+
+  <div class="bars" role="img" aria-label="Bar comparison: raw HTML served 0.6 kilobytes versus 29.5 kilobytes after browser rendering">
+    <div class="bar-row"><span>Raw HTML served</span><div class="bar-track"><div class="bar-fill" style="width:2%"></div></div><span class="bar-val">0.6 KB</span></div>
+    <div class="bar-row emph"><span>After JS renders</span><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div><span class="bar-val">29.5 KB</span></div>
+    <p class="bar-note">Same URL, same response. Everything a marketing page is for — the headline, the offer, the proof — exists only after JavaScript runs.</p>
+  </div>
+
+  <div class="gap" style="margin-top:22px">
+    <div class="card">
+      <h3>Probe results</h3>
+      <table>
+        <thead><tr><th>Probe</th><th>Result</th></tr></thead>
+        <tbody>
+          <tr><td>Raw entry HTML size</td><td><strong>469 – 638 bytes</strong>; <code>&lt;body&gt;</code> holds the empty <code>#root</code> div</td></tr>
+          <tr><td><code>og:*</code> / <code>twitter:*</code></td><td><span class="tag bad">none</span> on all three sites</td></tr>
+          <tr><td><code>meta description</code></td><td><span class="tag warn">1 / 3</span> — written at runtime by the model, landed in <code>&lt;head&gt;</code> by luck</td></tr>
+          <tr><td><code>robots.txt</code></td><td><span class="tag bad">200 + text/html</span> — the SPA fallback serves the entry page</td></tr>
+          <tr><td><code>sitemap.xml</code></td><td><span class="tag bad">200 + text/html</span> — same</td></tr>
+          <tr><td>Googlebot UA</td><td>Identical response, no special handling</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h3>Why it matters</h3>
+      <p>Google documents that it renders JavaScript through a queue and recommends pre-rendering because <em>"not all bots can run JavaScript"</em>. Social crawlers — WeChat, Lark, Slack, X, LinkedIn, iMessage — and most AI-answer crawlers do not run JS at all.</p>
+      <p style="margin-top:8px">For a marketing page the <strong>link preview is the ad</strong>. Without Open Graph tags the link renders as a bare URL.</p>
+      <p class="small muted" style="margin-top:8px">Source: developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics</p>
+    </div>
+  </div>
+</section>
+
+<section id="needs">
+  <div class="kicker">3 · Requirements</div>
+  <h2>What a "marketing scenario" has to produce</h2>
+  <p class="lead">Seven capabilities. Four of them must be in the served HTML — and the served HTML is produced by a platform file the model may not edit.</p>
+  <div class="card" style="margin-top:20px">
+    <table>
+      <thead><tr><th style="width:44px">#</th><th>Capability</th><th>Why it matters</th><th style="width:150px">Needs</th></tr></thead>
+      <tbody>
+        <tr><td><code>M1</code></td><td><strong>Share card</strong> — <code>og:title</code>, <code>og:description</code>, <code>og:image</code> (1200×630, absolute URL), <code>og:url</code>, <code>twitter:card</code></td><td>The preview is the ad in chat and IM</td><td><span class="tag bad">raw HTML</span></td></tr>
+        <tr><td><code>M2</code></td><td><strong>Search basics</strong> — <code>title</code> ≤ 60, <code>meta description</code> ≤ 155, <code>canonical</code>, <code>lang</code>, <code>robots</code></td><td>Indexing and click-through</td><td><span class="tag bad">raw HTML</span></td></tr>
+        <tr><td><code>M3</code></td><td><strong>Crawlable body</strong> — hero copy, headings, proof in the HTML</td><td>AI crawlers read the body</td><td><span class="tag warn">raw HTML (AI) · JS ok (Google)</span></td></tr>
+        <tr><td><code>M3b</code></td><td><strong>Real <code>robots.txt</code> and <code>sitemap.xml</code></strong></td><td>Sitemap discovery; today they answer 200-HTML</td><td><span class="tag">static</span></td></tr>
+        <tr><td><code>M4</code></td><td><strong>Conversion wiring</strong> — one primary CTA, lead form → <code>db</code>, UTM capture, optional GA4</td><td>Turns a page into a campaign asset</td><td><span class="tag ok">JS ok</span></td></tr>
+        <tr><td><code>M5</code></td><td><strong>Conversion copy</strong> — value prop, offer, proof, urgency, FAQ, single CTA</td><td>What makes it marketing, not "an app with a hero"</td><td><span class="tag accent">prompt</span></td></tr>
+        <tr><td><code>M6</code></td><td><strong>Per-route meta</strong> — campaign page per product / city</td><td>Each URL gets its own card</td><td><span class="tag bad">raw HTML per route</span></td></tr>
+        <tr><td><code>M7</code></td><td><strong>Analytics / A-B / pixel</strong></td><td>Later</td><td><span class="tag ok">JS ok</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout warn">
+    <p><strong>The hard constraint.</strong> M1, M2, M3 and M6 need content in the <em>served HTML</em>, and the served HTML comes from a platform file the model may not edit. The scenario cannot be done by prompts alone — it needs a delivery-side change (section 6).</p>
+  </div>
+</section>
+
+<section id="choice">
+  <div class="kicker">4 · Where the branch lives</div>
+  <h2>Scenario selection: let the user pick</h2>
+  <p class="lead">Three options compared. Recommendation: <strong>B — an explicit "App / Marketing" control</strong>.</p>
+  <div class="card" style="margin-top:20px">
+    <table>
+      <thead><tr><th></th><th>A · Auto-detect in the planner</th><th>B · User picks <span class="tag accent">recommended</span></th><th>C · Both, with override</th></tr></thead>
+      <tbody>
+        <tr><td>UX</td><td>Zero UI, but a wrong guess cannot be corrected</td><td>Explicit, one tap on the landing box</td><td>One tap + override</td></tr>
+        <tr><td>Cost when wrong</td><td>A landing page gets CRUD it never wanted; a shop gets no SEO</td><td>None</td><td>None</td></tr>
+        <tr><td>Data</td><td>None</td><td><code>projects.scenario</code> + <code>jobs.payload.scenario</code></td><td>Same as B</td></tr>
+        <tr><td>Analytics</td><td>Hidden</td><td>Visible in the dashboard funnel</td><td>Visible</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="gap two">
+    <div class="card">
+      <h3>Why not A alone</h3>
+      <p>The coder contract is strong. A marketing brief that reads like an app brief will get an app — the 2–4 "real function" rule is explicit. Only an explicit choice reliably removes those sections from the contract.</p>
+    </div>
+    <div class="card">
+      <h3>Why B over C</h3>
+      <p>C's detection only pre-selects the chip, and a wrong pre-selection is still a one-tap fix — so C is B with extra moving parts. Ship B; add detection in P2 if the data shows users picking wrong.</p>
+    </div>
+  </div>
+</section>
+
+<section id="design">
+  <div class="kicker">5 · Design</div>
+  <h2>One pipeline tree, two contracts</h2>
+  <p class="lead">The default pipeline stays a single DAG. Scenario enters as a request field and switches which shared contract fragment the planner and coder receive — the same mechanism <code>defaultPipeline()</code> already uses to drop <code>planner</code> for chat.</p>
+
+  <div class="pipe" aria-label="Proposed pipeline with marketing-conditional nodes">
+    <div class="node"><div class="id">planner</div><div class="role">+ conversion brief</div><span class="badge tag accent">scenario</span><div class="io">spec.md<br>plan.json</div></div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="node marketing"><div class="id">copywriter</div><div class="role">new agent</div><span class="badge tag accent">if marketing</span><div class="io">headline<br>offer · FAQ</div></div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="node"><div class="id">coder</div><div class="role">+ marketing contract</div><span class="badge tag accent">scenario</span><div class="io">src/**<br>src/site.js</div></div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="node build"><div class="id">baseline</div><div class="role">vite build</div><div class="io">dist/</div></div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="node"><div class="id">reviewer</div><div class="role">+ conversion checklist</div><span class="badge tag accent">scenario</span><div class="io">polish only</div></div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="node build"><div class="id">rebuild</div><div class="role">vite build</div><div class="io">rollback on fail</div></div>
+  </div>
+  <div class="legend"><span><i class="sw acc"></i>behaviour switched by <code>scenario</code></span><span><i class="sw"></i>unchanged for both scenarios</span><span><i class="sw dash"></i>platform build</span></div>
+
+  <div class="gap" style="margin-top:20px">
+    <div class="card">
+      <h3>Request field</h3>
+      <p><code>RunRequest.scenario?: 'web' | 'marketing'</code>, mirrored in the two copies that must stay in sync (<code>src/lib/agent.ts</code> on the Worker, <code>agent/src/types.ts</code> on the agent). It becomes available to prompts as <code>{{ scenario }}</code> and to <code>if:</code> conditions.</p>
+      <p class="small muted" style="margin-top:8px">Stored on <code>projects.scenario</code> (<code>DEFAULT 'web'</code>, so every existing project stays on the current contract) and carried in <code>jobs.payload.scenario</code> — <strong>not</strong> in <code>jobs.type</code>, because <code>type</code> drives <code>jobCost()</code> and the admin dashboards group by it. A marketing generation costs the same as a <code>generate</code> and should not fragment those views.</p>
+    </div>
+    <div class="card">
+      <h3>Prompt architecture</h3>
+<pre style="margin-top:8px"><code>prompts/shared/
+  scenario-block.web.md         ← today's "page structure" + "interaction
+                                  coverage", moved verbatim
+  scenario-block.marketing.md   ← new: conversion copy, lead capture,
+                                  no CRUD for CRUD's sake
+  seo-contract.md               ← new: how to write src/site.js
+  reviewer-checklist.marketing.md</code></pre>
+      <p class="small muted" style="margin-top:8px"><code>coder.md</code> keeps its file-permission and language blocks and includes <code>{{ scenarioBlock }}</code>. One tree, so the admin prompt editor, <code>sync.mjs</code> and the image default all keep working unchanged.</p>
+    </div>
+  </div>
+
+  <h3 style="margin-top:28px">End to end</h3>
+  <div class="flow">
+    <div class="step"><div class="rail"><div class="num">1</div><div class="vline"></div></div><div class="body"><h3>User picks <em>Marketing</em> and describes the offer</h3><p class="small">Landing box gains a segmented control. The choice is sent with the idea and written to <code>projects.scenario</code>.</p><div class="where">web/src/pages/Landing.tsx · web/src/lib/i18n/dict.*.ts (11)</div></div></div>
+    <div class="step"><div class="rail"><div class="num">2</div><div class="vline"></div></div><div class="body"><h3>Worker dispatches with <code>scenario</code></h3><p class="small"><code>launchJob()</code> reads the project's scenario into the payload and the run request. Pipeline steps may filter on it.</p><div class="where">src/routes/generate.ts · src/lib/agent.ts · db/schema.migrate-scenario.sql</div></div></div>
+    <div class="step"><div class="rail"><div class="num">3</div><div class="vline"></div></div><div class="body"><h3>Planner writes a conversion brief</h3><p class="small">Audience, promise, offer, proof, objection handling. Emits <code>plan.json</code> as today plus a draft of the site meta.</p><div class="where">prompts/system/planner.md · prompts/shared/scenario-block.marketing.md</div></div></div>
+    <div class="step"><div class="rail"><div class="num">4</div><div class="vline"></div></div><div class="body"><h3>Coder builds the page and a <code>src/site.js</code> manifest</h3><p class="small">Hero, proof, offer, FAQ, one lead form wired to <code>db</code>. The manifest is a plain object the model writes; the platform turns it into tags.</p><div class="where">prompts/system/coder.md · prompts/shared/seo-contract.md</div></div></div>
+    <div class="step"><div class="rail"><div class="num">5</div><div class="vline"></div></div><div class="body"><h3>Build node harvests the manifest</h3><p class="small">After <code>vite build</code>, the runner evaluates <code>src/site.js</code> and returns it alongside <code>src</code> / <code>dist</code> / <code>manifest</code>. It is platform-parsed, never model-executed HTML.</p><div class="where">agent/src/runner.ts · agent/src/types.ts (RunResult.site)</div></div></div>
+    <div class="step"><div class="rail"><div class="num">6</div><div class="vline"></div></div><div class="body"><h3>Commit stores it; serve injects it</h3><p class="small"><code>commit.ts</code> persists the manifest on the project. <code>serve.ts</code> injects meta / link tags into the entry HTML and answers <code>robots.txt</code> and <code>sitemap.xml</code> as real files.</p><div class="where">src/lib/commit.ts · src/routes/serve.ts · src/lib/artifacts.ts</div></div></div>
+  </div>
+</section>
+
+<section id="delivery">
+  <div class="kicker">6 · Delivery side</div>
+  <h2>What prompts cannot reach</h2>
+  <p class="lead">Four delivery-side changes. All server-side or static; none touches the sandbox header.</p>
+
+  <div class="code-grid">
+    <figure>
+      <figcaption><span class="tag bad">Before</span> entry HTML as served today</figcaption>
+<pre><code><span class="c-mut">&lt;head&gt;</span>
+  &lt;script&gt;window.__FORGE_API_BASE__="/api"…&lt;/script&gt;
+  &lt;meta charset="UTF-8"&gt;
+  &lt;meta name="viewport" …&gt;
+  &lt;title&gt;拾雾茶事&lt;/title&gt;
+  &lt;script type="module" crossorigin src="./assets/…"&gt;
+<span class="c-mut">&lt;/head&gt;</span></code></pre>
+    </figure>
+    <figure>
+      <figcaption><span class="tag ok">After</span> same file, <code>injectRuntime</code> with a site manifest</figcaption>
+<pre><code><span class="c-mut">&lt;head&gt;</span>
+  &lt;script&gt;window.__FORGE_API_BASE__="/api"…&lt;/script&gt;
+  &lt;meta charset="UTF-8"&gt;
+  &lt;meta name="viewport" …&gt;
+  &lt;title&gt;拾雾茶事 — 海边东方茶馆&lt;/title&gt;
+<span class="c-add">  &lt;meta name="description" content="循节气换茶单…"&gt;</span>
+<span class="c-add">  &lt;link rel="canonical" href="https://…/"&gt;</span>
+<span class="c-add">  &lt;meta property="og:type" content="website"&gt;</span>
+<span class="c-add">  &lt;meta property="og:title" content="拾雾茶事"&gt;</span>
+<span class="c-add">  &lt;meta property="og:image" content="https://…/api/blob/og.png"&gt;</span>
+<span class="c-add">  &lt;meta property="og:image:width" content="1200"&gt;</span>
+<span class="c-add">  &lt;meta name="twitter:card" content="summary_large_image"&gt;</span>
+  &lt;script type="module" crossorigin src="./assets/…"&gt;
+<span class="c-mut">&lt;/head&gt;</span></code></pre>
+    </figure>
+  </div>
+
+  <div class="gap">
+    <div class="card">
+      <h3>① Head injection from a per-project site manifest</h3>
+      <p>Same mechanism as <code>&lt;title&gt;</code> today: the platform owns the tags, the model only supplies the values. Values are escaped as HTML text nodes and truncated (<code>title</code> 60, <code>description</code> 155). Absolute URLs are derived from <code>PUBLIC_BASE_URL</code> + slug, never hardcoded.</p>
+    </div>
+    <div class="card">
+      <h3>② <code>robots.txt</code> and <code>sitemap.xml</code> as real answers</h3>
+      <p><code>serve.ts</code> answers these two paths from the manifest (<code>text/plain</code> / <code>application/xml</code>) instead of the SPA fallback. <strong>Ship this for all published projects</strong> — the 200-HTML answer is a bug for any site that cares about SEO, not only marketing ones.</p>
+    </div>
+    <div class="card">
+      <h3>③ OG image</h3>
+      <p>No screenshot service exists in the stack. v1: the user uploads a 1200×630 image → <code>blob</code> (the 2 MB cap is fine for JPEG / WebP). Fallback: a deterministic branded image rendered by the Worker from the manifest. Do not block the scenario on automatic screenshots.</p>
+      <p class="small muted" style="margin-top:8px">Blob GET today returns no <code>Cache-Control</code>; add one so social crawlers do not refetch on every share.</p>
+    </div>
+    <div class="card">
+      <h3>④ Body pre-rendering — deferred to P1</h3>
+      <p>Rendering the SPA at build time gives AI crawlers the body text, but needs headless Chromium in the agent image (size + build time). Head injection already covers the share card and the search snippet; decide this after the Search Console test in section 9.</p>
+    </div>
+  </div>
+</section>
+
+<section id="ux">
+  <div class="kicker">7 · UI</div>
+  <h2>One control, on the landing box</h2>
+  <p class="lead">A segmented control above the textarea. It changes the placeholder, the example chips and the contract — nothing else on the page moves.</p>
+
+  <div class="mock" aria-label="Mockup of the landing input with a scenario control">
+    <div class="box">
+      <div class="seg" role="group" aria-label="Scenario">
+        <button type="button" aria-pressed="false" data-sc="web" onclick="setScenario('web')">App</button>
+        <button type="button" aria-pressed="true" data-sc="marketing" onclick="setScenario('marketing')">Marketing</button>
+      </div>
+      <label for="mockIdea" class="small muted" style="display:block;margin-bottom:2px">Your idea</label>
+      <textarea id="mockIdea">A launch page for our note-taking app: focus on the "thoughts resurface when you need them" hook, waitlist signup, 3 pricing tiers</textarea>
+      <div class="foot">
+        <span class="small muted">1 credit per generation · 5 free credits on sign-up</span>
+        <button class="cta" type="button">Start generating</button>
+      </div>
+      <div class="chips" id="mockChips"></div>
+    </div>
+    <div class="preview">
+      <div class="small muted" style="margin-bottom:6px">What the shared link looks like in chat after generation</div>
+      <div class="linkcard">
+        <div class="thumb" aria-hidden="true"></div>
+        <div class="meta">
+          <div class="t" id="cardTitle">Notes that resurface</div>
+          <div class="d" id="cardDesc">A note-taking app that brings your thoughts back when you need them.</div>
+          <div class="u" id="cardUrl">notes.app.1forgen.site</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <p class="small muted" style="margin-top:14px">Strings go through the 11-language dictionary (<code>dict.zh.ts</code> is the key source; a missing translation is a compile error). The same control appears in the workspace for the next generation. The <code>/admin</code> pages stay Chinese and gain a scenario column in the job list.</p>
+</section>
+
+<section id="phasing">
+  <div class="kicker">8 · Phasing</div>
+  <h2>What ships when</h2>
+  <p class="lead">P0 is prompt + delivery-side only: no new runtime dependency, no change to the sandbox header, and the web scenario is byte-for-byte untouched when <code>scenario = 'web'</code>.</p>
+  <div class="card" style="margin-top:20px">
+    <table>
+      <thead><tr><th style="width:110px">Phase</th><th>Scope</th><th style="width:34%">Main files</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><span class="tag accent">P0</span></td>
+          <td>Scenario control on landing + workspace · <code>projects.scenario</code> · <code>RunRequest.scenario</code> · marketing contracts for planner / coder / reviewer · <code>src/site.js</code> manifest harvested at build · head injection · <code>robots.txt</code> / <code>sitemap.xml</code> · OG image upload → <code>blob</code></td>
+          <td class="small"><code>web/</code> (landing, workspace, 11 dictionaries) · <code>src/routes/{generate,serve}.ts</code> · <code>src/lib/{agent,artifacts,commit}.ts</code> · <code>agent/src/{pipeline,runner,types}.ts</code> · <code>prompts/**</code> · <code>db/schema.migrate-scenario.sql</code> · <code>docs/FORGE2.md</code> (new section)</td>
+        </tr>
+        <tr>
+          <td><span class="tag">P1</span></td>
+          <td>Body pre-rendering at build time · per-route meta for campaign pages</td>
+          <td class="small"><code>agent/template/vite.config.js</code> · <code>agent/Dockerfile</code> · <code>serve.ts</code></td>
+        </tr>
+        <tr>
+          <td><span class="tag">P1</span></td>
+          <td>CTA click and lead-conversion counters</td>
+          <td class="small">template <code>src/lib/forge.js</code> · <code>prompts/shared/data-sdk.md</code></td>
+        </tr>
+        <tr>
+          <td><span class="tag">P2</span></td>
+          <td>Auto-detect scenario to pre-select the control · A/B headline variants · ad-pixel connectors</td>
+          <td class="small">—</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout ok">
+    <p><strong>Release path.</strong> Develop on <code>staging</code> → <code>deploy:staging</code> → run a real marketing generation on the Cloud Run agent and inspect the served HTML with <code>curl</code> → merge to <code>main</code>. The DB migration is incremental (<code>db/schema.migrate-scenario.sql</code>), never <code>schema.sql</code> on an existing database.</p>
+  </div>
+</section>
+
+<section id="risks">
+  <div class="kicker">9 · Risks</div>
+  <h2>Risks and open items</h2>
+  <div class="card" style="margin-top:20px">
+    <table>
+      <thead><tr><th style="width:34%">Risk</th><th>Mitigation / status</th></tr></thead>
+      <tbody>
+        <tr><td><code>og:image</code> fetcher must get <strong>image bytes</strong>, not the SPA fallback</td><td>Blob GET returns the object with its stored <code>Content-Type</code> and CORS headers but <strong>no <code>Cache-Control</code></strong>. Add <code>Cache-Control: public</code> for blob GETs; verify <code>https://&lt;slug&gt;.&lt;platform&gt;/api/blob/&lt;key&gt;</code> returns <code>image/*</code> on staging.</td></tr>
+        <tr><td>OG image source</td><td>No render service in the stack. v1 = user upload (2 MB blob cap is fine for 1200×630) with a deterministic branded fallback.</td></tr>
+        <tr><td>Model writes stock copy ("revolutionize your workflow")</td><td>Marketing contract bans stock phrases and requires concrete numbers, names and offers; reviewer checklist item.</td></tr>
+        <tr><td>A marketing brief still gets CRUD sections</td><td>Only an explicit scenario choice removes the 2–4 "real function" rule (section 4). Do not rely on auto-detection for this.</td></tr>
+        <tr><td>Per-route meta on a hash-routed SPA</td><td>Hash fragments never reach the server, so <code>/x</code> and <code>/y</code> share one HTML. Real per-route meta needs path routing + pre-rendered HTML per route (P1).</td></tr>
+        <tr><td>Existing sites serve <code>robots.txt</code> as 200 + HTML</td><td>The <code>serve.ts</code> fix is scenario-independent; ship for all published projects.</td></tr>
+        <tr><td>Search Console verification</td><td>Store the verification token in the site manifest and inject it — same mechanism as OG tags.</td></tr>
+        <tr><td>Model-supplied manifest values</td><td>Whitelist keys, escape as text nodes, cap lengths; absolute URLs derived server-side. Never inject model HTML.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout warn">
+    <p><strong>One open question worth an hour of empirical testing.</strong> Whether Google's rendering service executes scripts under <code>Content-Security-Policy: sandbox allow-scripts …</code> <em>without</em> <code>allow-same-origin</code> could not be confirmed from this environment (search tooling returned empty on exact queries; the relevant Google docs page moved). Cheap test: publish a staging site, add it to Search Console, read the rendered HTML in URL Inspection. It does not block P0 — head injection is server-side — but it decides whether P1 body pre-rendering is "nice to have" or "required".</p>
+  </div>
+</section>
+
+<section id="decisions">
+  <div class="kicker">10 · Decisions needed</div>
+  <h2>Two calls to make before P0 starts</h2>
+  <div class="decision">
+    <div class="mark">1</div>
+    <div>
+      <h3>Where the OG image comes from</h3>
+      <p class="rec"><strong>Recommended:</strong> user upload, with a deterministic branded fallback generated by the Worker. <strong>Alternative:</strong> wait for an automatic screenshot service — costs image size, build time and a new runtime dependency, and blocks the scenario on it.</p>
+    </div>
+  </div>
+  <div class="decision">
+    <div class="mark">2</div>
+    <div>
+      <h3>Schedule the Search Console sandbox test</h3>
+      <p class="rec">One hour on staging. The result sets P1's scope. Needs someone with Search Console access to a test domain.</p>
+    </div>
+  </div>
+  <p class="small muted" style="margin-top:14px">Everything else in this document is a recommendation with a default; it proceeds unless changed.</p>
+</section>
+
+<div class="footer">
+  Companion document: <code>docs/MARKETING-SCENARIO-RESEARCH.md</code> (same content in Markdown). Measurements taken 2026-12-03 against production; site names are real featured projects. Nothing in this proposal is implemented or committed.
+</div>
+</main>
+</div>
+
+<script>
+  (function () {
+    var root = document.documentElement;
+    var btn = document.getElementById('themeBtn');
+    function apply(mode) {
+      root.setAttribute('data-theme', mode);
+      btn.textContent = mode === 'dark' ? 'Light mode' : 'Dark mode';
+      btn.setAttribute('aria-pressed', mode === 'dark' ? 'true' : 'false');
+    }
+    var stored = null;
+    try { stored = localStorage.getItem('proposal-theme'); } catch (e) {}
+    if (stored) apply(stored);
+    else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) apply('dark');
+    btn.addEventListener('click', function () {
+      var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      apply(next);
+      try { localStorage.setItem('proposal-theme', next); } catch (e) {}
+    });
+
+    // TOC active state
+    var links = Array.prototype.slice.call(document.querySelectorAll('nav.toc a'));
+    var sections = links.map(function (a) { return document.querySelector(a.getAttribute('href')); });
+    function onScroll() {
+      var y = window.scrollY + 100, idx = 0;
+      sections.forEach(function (s, i) { if (s && s.offsetTop <= y) idx = i; });
+      links.forEach(function (a, i) { a.classList.toggle('active', i === idx); });
+    }
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+
+    // Mock scenario control
+    var COPY = {
+      web: {
+        idea: 'A community bakery website with signature breads, prices and a booking form',
+        chips: ['Specialty coffee shop', 'Personal portfolio', 'SaaS product landing page', 'Home recipe blog', 'Pet boarding service', 'Wedding planning studio'],
+        title: 'Corner Bakery', desc: 'Signature breads, prices and booking.', url: 'corner-bakery.app.1forgen.site'
+      },
+      marketing: {
+        idea: 'A launch page for our note-taking app: focus on the "thoughts resurface when you need them" hook, waitlist signup, 3 pricing tiers',
+        chips: ['Product launch waitlist', 'Webinar registration', 'Local service promo', 'Event early-bird page', 'App download page', 'Seasonal campaign'],
+        title: 'Notes that resurface', desc: 'A note-taking app that brings your thoughts back when you need them.', url: 'notes.app.1forgen.site'
+      }
+    };
+    window.setScenario = function (sc) {
+      var c = COPY[sc];
+      Array.prototype.forEach.call(document.querySelectorAll('.mock .seg button'), function (b) {
+        b.setAttribute('aria-pressed', b.getAttribute('data-sc') === sc ? 'true' : 'false');
+      });
+      document.getElementById('mockIdea').value = c.idea;
+      document.getElementById('mockChips').innerHTML = c.chips.map(function (t) { return '<span>' + t + '</span>'; }).join('');
+      document.getElementById('cardTitle').textContent = c.title;
+      document.getElementById('cardDesc').textContent = c.desc;
+      document.getElementById('cardUrl').textContent = c.url;
+    };
+    setScenario('marketing');
+  })();
+</script>
+</body>
+</html>
