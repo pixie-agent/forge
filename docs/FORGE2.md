@@ -2440,8 +2440,9 @@ it submits for any host, keys its 6 h dedupe window **per host** in its own map,
 (`env.ENVIRONMENT` set → no-op), and reads the same `INDEXNOW_KEY` var. Fired from two places: the site's own
 `sitemap.xml` request (like the platform sitemap) and the publish endpoint — `POST /api/projects/:id/publish`
 submits the subdomain **plus every `active` custom domain row** of the project, so a re-publish pings the search
-engines without waiting for them to re-crawl. Staging deploys submit nothing; the key file on a staging site 404s
-(is not served), so ownership proofs never leak from staging either.
+engines without waiting for them to re-crawl. Staging deploys submit nothing; the key file is served only when the page would be
+indexable (`!noindex`), so on staging the request falls through to the SPA entry (200 with the
+noindex HTML) and no ownership proof is ever exposed there.
 
 ### 32.3 Per-site visit stats
 
