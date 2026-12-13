@@ -2098,8 +2098,9 @@ complete text.
   `serveRoutes` would swallow `/s/:slug`, `/p/:token` and SPA routes. Verified locally that `/`, `/login`, `/zh`,
   `/robots.txt`, `/s/:slug`, `/p/:token`, `/api/*` and `/internal/*` are unchanged.
 - **Isolation from generated sites is inherited, not re-implemented.** `serveSubdomain` runs first and never returns
-  `null` for a project subdomain, so `<slug>.app.1forgen.site/robots.txt` is still served from the project artifact
-  or its SPA fallback, never by this module.
+  `null` for a project subdomain, so `<slug>.app.1forgen.site/robots.txt` is answered by the site-serving path, never
+  by this module. (Since §32 the site answers with its own robots.txt / sitemap.xml / IndexNow key file instead of
+  the artifact's SPA fallback.)
 - **Showcase examples are hard-coded** (`SHOWCASE` in `seopages.ts`: slug and name taken from
   `GET /api/showcase` on 2026-12-05); the pages never call the API at request time. When a featured project is
   unpublished its link starts returning 404 — update `SHOWCASE` when the featured list changes.
@@ -2390,3 +2391,103 @@ structured data), and one line in `llms.txt`.
 - **Unit & serving tests:** `node --test scripts/verify/site-badge.test.ts scripts/verify/site-badge-serve.test.ts`
   (18/18 pass).
 
+
+## 32. The minimal closed loop for published sites: share cards, discovery, visits, lead emails (2026-12-14)
+
+Goal: make a published site useful *after* publishing, not just viewable. Four gaps measured on production
+(2026-12-03): entry HTML of 469–638 B with **0/3 sites carrying any `og:` tag** (link previews on WeChat/X/Slack
+showed nothing), `robots.txt` / `sitemap.xml` answering **200 with SPA HTML** (the artifact never contains them),
+no per-site traffic signal anywhere, and a generated form/feedback page that silently swallowed the owner's leads.
+The platform-side work that motivates visitors (§29 scenario pages, §30 IndexNow for the platform, §31 badge) was
+already shipped; this section closes the loop on the **user-site side**.
+
+All of it lives in the site-serving path (`src/routes/serve.ts`) plus two pure modules:
+`src/lib/siteHead.ts` (share/discovery tags, robots/sitemap bodies, crawler UA filter — no runtime imports, tested
+by `node --test scripts/verify/site-head.test.ts`) and `src/lib/leadNotify.ts` (lead emails). No agent-side change.
+
+### 32.1 Share cards and crawl control (og / twitter / canonical / noindex)
+
+`injectSiteHead(html, opts)` in `siteHead.ts` is applied to every HTML response of a site (entry, SPA fallback and
+`.html` assets) in `serve()`, right after `injectRuntime`. It only adds, never overrides: the app's own `<title>`
+and any tag it writes stay untouched.
+
+- Added: `og:type=website`, `og:site_name` / `og:title` (projects.name, clipped to 60 code points),
+  `og:description` + `<meta name="description">` (projects.description, clipped to 155; the meta description only
+  when the app did not write one itself — matched case-insensitively), `og:url`, `twitter:card=summary`.
+- `og:url` and `<link rel="canonical">` use the site's root URL as actually reached: `https://<Host>/` for both
+  `<slug>.app.1forgen.site` and custom domains — derived from the request Host, not from `PUBLIC_BASE_URL`, so it
+  is correct per environment without configuration.
+- **noindex modes**: draft previews (`/p/:token/*`) and *every* live page on staging (`env.ENVIRONMENT` set) get
+  `<meta name="robots" content="noindex, nofollow">` plus the `X-Robots-Tag: noindex, nofollow` header, and the
+  canonical link is omitted. Production live pages get the canonical link instead. The description for og tags
+  comes from `projects.description`, now selected in all three serve paths (slug query, `projectByDomain` — which
+  grew a `description` field, and the draft-preview name query).
+- No `og:image` yet (a generated site rarely has a stable brand image; needs an upload path first — known gap).
+
+### 32.2 robots.txt, sitemap.xml, IndexNow key file — per user site
+
+Intercepted in `serve()` **before** the manifest lookup (publish state is already confirmed upstream, so these
+three never touch R2):
+
+| Path (on the site's own host) | Production live | Draft / staging |
+| --- | --- | --- |
+| `/robots.txt` | `Allow: /` + `Disallow: /api/` + `Sitemap:` line | `Disallow: /` + `X-Robots-Tag` |
+| `/sitemap.xml` | single `<url>` with the root URL; the request fires a per-host IndexNow submit | not served |
+| `/<INDEXNOW_KEY>.txt` | the key text (ownership proof for this host) | not served |
+
+`submitSiteToIndexNow(env, host, url)` in `indexnow.ts` is separate from the platform's `submitToIndexNow`:
+it submits for any host, keys its 6 h dedupe window **per host** in its own map, is gated on production only
+(`env.ENVIRONMENT` set → no-op), and reads the same `INDEXNOW_KEY` var. Fired from two places: the site's own
+`sitemap.xml` request (like the platform sitemap) and the publish endpoint — `POST /api/projects/:id/publish`
+submits the subdomain **plus every `active` custom domain row** of the project, so a re-publish pings the search
+engines without waiting for them to re-crawl. Staging deploys submit nothing; the key file on a staging site 404s
+(is not served), so ownership proofs never leak from staging either.
+
+### 32.3 Per-site visit stats
+
+Migration `db/schema.migrate-site-visits.sql`: `project_visits(project_id, day, n)`, PK `(project_id, day)` — one
+row per project × UTC day. `serve()` records a visit on **live entry renders in production only** (`dataEnv=live`
+and no `ENVIRONMENT` var), inside `c.executionCtx.waitUntil` with an `INSERT … ON CONFLICT DO UPDATE SET n = n + 1`
+upsert; failures are swallowed (a missing day beats a broken page). The filter is deliberately crude
+(`isCrawlerUa`: empty UA or /bot|crawl|spider|slurp|headless|lighthouse|pagespeed|facebookexternalhit|twitterbot|
+slackbot|whatsapp|telegram|embedly/): the number wants to be "roughly how many humans came", so known preview and
+crawler UAs are excluded, everything else counts once per entry render (no session/cookie tracking, on purpose).
+
+`GET /api/projects/:id/stats` (owner-only, in `projects.ts`) returns `{ days: [{day, n}], total }` for the last
+14 UTC days; a missing migration is treated as empty data. The frontend shows it as a thin 14-bar card at the top
+of the data panel (`VisitsCard` in `DataPanel.tsx`; gaps filled with zero).
+
+### 32.4 Lead email notification
+
+When the generated app writes to its **live** database (`POST /api/db/:collection` through
+`handleAppApi`), the owner gets an email. `ctx?: WaitUntil` is threaded from `serve()` through `handleAppApi` into
+`handleDb`; on a successful live `db.add` it calls `queueLeadNotify(env, ctx, projectId, collection)`. Like
+jobNotify (§27): never throws, never blocks the visitor's write, sends via `waitUntil`.
+
+- **Batching**: state in APPDATA KV under `ln/{projectId}` (does not collide with the app-data `p:{projectId}:…`
+  keyspace): `{ pending, collections[], lastSent }`. A **15-minute cooldown** (`LEAD_COOLDOWN_MS`): inside the
+  window the event only bumps `pending`; the send (triggered by the next event outside the window) reports the
+  accumulated count and resets. Send failures keep `pending` so the next event retries; the visitor's write
+  itself is untouched in every failure mode.
+- **Recipient & opt-out**: owner email via `projects ⨯ users`, respecting `users.notify_leads`
+  (migration `db/schema.migrate-lead-notify.sql`, `INTEGER DEFAULT 1`). Column missing (migration not yet run) →
+  the owner query is retried without the column and treated as opt-in, mirroring §27. The switch is exposed in
+  `GET/POST /api/auth/notifications` (the endpoint now accepts either `notify_job_done` or `notify_leads`) and as a
+  second toggle in the account page, with `notify_leads` added to the `/api/auth/me` payload.
+- **Language**: fixed **bilingual zh+en**, same rationale as the admin grant emails (`src/lib/messages/leadNotify.ts`,
+  excluded from `check-i18n` like `grant.ts`) — the visitor's language says nothing about the owner's, and `users`
+  has no language column. The link points at the platform workspace (`PUBLIC_BASE_URL` + `/workspace/:id` at send
+  time).
+- Audit: `logEvent('lead_notify', { projectId, ok, count })` per send attempt.
+
+### 32.5 Fresh-install schema, migrations, and what is *not* here
+
+`db/schema.sql` (new databases) carries both structures natively; existing databases take the two incremental
+migrations via `npm run db:migrate:site-visits:{remote,staging}` / `db:migrate:lead-notify:{remote,staging}`.
+Both behaviors degrade to "off / empty" without their migration, so deploying before migrating is safe.
+`node --test scripts/verify/site-head.test.ts` covers the pure module and both SQL files on a fresh and a
+pre-migration database.
+
+Deliberately out of scope (the follow-ups): `og:image` (needs a user-uploadable site image and a Cache-Control
+header on blob GET), pre-rendering the entry HTML for crawlers that ignore og tags under the CSP sandbox, and a
+UTM capture contract for generated forms.

@@ -11,6 +11,7 @@ import { createZip } from '../lib/zip'
 import { newUniqueSlug, publicSiteUrl, validateSlug } from '../lib/slug'
 import { CF_ERR, deleteCustomHostname, SaasError } from '../lib/saas'
 import { markPublished } from '../lib/publish'
+import { submitSiteToIndexNow } from '../lib/indexnow'
 
 const app = new Hono<AppEnv>()
 app.use('*', requireUser)
@@ -256,6 +257,19 @@ app.post('/:id/publish', async (c) => {
   await markPublished(c.env.DB, project.id, version)
   await logEvent(c.env.DB, c.get('user').id, 'publish', { projectId: project.id, version })
   const url = publicSiteUrl(project.slug, c.env.PUBLIC_BASE_URL)
+  // 发布后向 IndexNow 提交新地址(docs/FORGE2.md §32):子域名 + 该项目全部 active 的自定义域名。
+  // staging(env.ENVIRONMENT 有值)在 submitSiteToIndexNow 内部直接跳过。
+  if (c.executionCtx) {
+    const siteUrl = `${url.replace(/\/+$/, '')}/`
+    c.executionCtx.waitUntil(submitSiteToIndexNow(c.env, new URL(siteUrl).hostname, siteUrl))
+    const domains = await c.env.DB
+      .prepare("SELECT hostname FROM project_domains WHERE project_id = ? AND status = 'active'")
+      .bind(project.id)
+      .all<{ hostname: string }>()
+    for (const d of domains.results) {
+      c.executionCtx.waitUntil(submitSiteToIndexNow(c.env, d.hostname, `https://${d.hostname}/`))
+    }
+  }
   return c.json({ slug: project.slug, url, published_version: version })
 })
 
@@ -311,6 +325,25 @@ app.post('/:id/unpublish', async (c) => {
       .run()
   }
   return c.json({ ok: true, status: 'draft', slug: project.slug })
+})
+
+/**
+ * 访问统计(docs/FORGE2.md §32):项目发布页最近 14 天(UTC 天)的访问数与合计。
+ * 数据来自 serve() 在 live 入口渲染时的计数(粗略过滤爬虫;草稿预览、staging 不计)。
+ * 未发布/无迁移前的老项目:days 为空数组、total 为 0,不算错误。
+ */
+app.get('/:id/stats', async (c) => {
+  const project = await ownedProject(c, c.req.param('id'))
+  if (!project) return c.json({ error: '项目不存在' }, 404)
+  const days = 14
+  const since = new Date(Date.now() - (days - 1) * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+  const rows = await c.env.DB
+    .prepare('SELECT day, n FROM project_visits WHERE project_id = ? AND day >= ? ORDER BY day')
+    .bind(project.id, since)
+    .all<{ day: string; n: number }>()
+    .catch(() => ({ results: [] as { day: string; n: number }[] })) // 迁移没跑时按空数据处理
+  const total = rows.results.reduce((sum, r) => sum + r.n, 0)
+  return c.json({ days: rows.results, total })
 })
 
 // ---------- 项目级键值(KV)与对象存储(R2):owner 在「数据」里查看/管理,按项目 + 环境隔离 ----------

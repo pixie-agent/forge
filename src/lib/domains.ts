@@ -24,18 +24,22 @@ export function hostFromHeader(host: string): string {
 export async function projectByDomain(
   db: D1Database,
   hostname: string,
-): Promise<{ kind: 'not_found' } | { kind: 'not_ready' } | { kind: 'ok'; projectId: string; name: string; publishedVersion: number }> {
+): Promise<
+  | { kind: 'not_found' }
+  | { kind: 'not_ready' }
+  | { kind: 'ok'; projectId: string; name: string; description: string; publishedVersion: number }
+> {
   const row = await db
     .prepare(
-      `SELECT d.status AS domain_status, d.project_id, p.name, p.published_version, p.status AS project_status
+      `SELECT d.status AS domain_status, d.project_id, p.name, p.description, p.published_version, p.status AS project_status
          FROM project_domains d LEFT JOIN projects p ON p.id = d.project_id
         WHERE d.hostname = ?`,
     )
     .bind(hostname)
-    .first<{ domain_status: string; project_id: string; name: string | null; published_version: number | null; project_status: string | null }>()
+    .first<{ domain_status: string; project_id: string; name: string | null; description: string | null; published_version: number | null; project_status: string | null }>()
   if (!row) return { kind: 'not_found' }
   if (row.domain_status !== 'active' || row.project_status !== 'published' || !row.published_version) return { kind: 'not_ready' }
-  return { kind: 'ok', projectId: row.project_id, name: row.name ?? '', publishedVersion: row.published_version }
+  return { kind: 'ok', projectId: row.project_id, name: row.name ?? '', description: row.description ?? '', publishedVersion: row.published_version }
 }
 
 function isGone(err: unknown): boolean {

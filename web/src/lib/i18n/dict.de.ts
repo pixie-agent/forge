@@ -118,6 +118,8 @@ export const de: Record<DictKey, string> = {
   'account.notifyTitle': 'E-Mail, wenn eine Aufgabe fertig ist',
   'account.notifyHint':
     'Die Generierung im Hintergrund dauert meist mehr als zehn Minuten. Wenn aktiviert, erhalten Sie eine E-Mail, wenn eine Aufgabe abgeschlossen, fehlgeschlagen oder gestoppt wird (nur bei Aufgaben länger als 5 Minuten).',
+  'account.notifyLeadsTitle': 'Lead-E-Mail-Benachrichtigungen',
+  'account.notifyLeadsHint': 'Erhalte eine E-Mail, wenn Besucher auf deiner Seite etwas absenden (Formulare, Nachrichten usw.). Mehrere Eingaben innerhalb von 15 Minuten werden in einer E-Mail zusammengefasst.',
   'account.notifySaveFailed': 'Benachrichtigungseinstellung konnte nicht gespeichert werden',
 
   // ---------- Projektliste ----------
@@ -536,6 +538,11 @@ export const de: Record<DictKey, string> = {
   'data.kind.kv': 'Schlüssel-Wert',
   'data.kind.blob': 'Objekte',
   'data.sqlHint': 'Wird auf der isolierten SQLite-Datenbank der Umgebung „{env}“ ausgeführt; unabhängig von der anderen Umgebung und von anderen Projekten',
+  'data.visitsTitle': 'Besuchsstatistik',
+  'data.visitsTotal': '{total} in den letzten 14 Tagen',
+  'data.visitsEmpty': 'Noch keine Besuche — nach der Veröffentlichung erscheinen Besuche der öffentlichen Seite hier nach Tag',
+  'data.visitsHint': 'Zählt Besuche der veröffentlichten Seite, gruppiert nach UTC-Tag. Crawler und Entwurfsvorschauen werden nicht gezählt',
+  'data.visitsFailed': 'Besuchsdaten konnten nicht geladen werden',
   'data.jsonInvalid': 'Der Wert muss gültiges JSON sein (Zeichenketten in Anführungszeichen setzen)',
   'data.confirmDeleteKey': 'Schlüssel „{key}“ löschen?',
   'data.keyNameInvalid': 'Ein Schlüsselname darf nur Buchstaben, Ziffern, Punkte, Unterstriche und Bindestriche enthalten (1–64 Zeichen)',

@@ -116,6 +116,8 @@ export const it: Record<DictKey, string> = {
   'account.notifyTitle': 'Avvisami via email quando un’attività termina',
   'account.notifyHint':
     'La generazione in background di solito richiede più di dieci minuti. Se attivo, ricevi un’email quando un’attività viene completata, fallisce o viene interrotta (solo per attività più lunghe di 5 minuti).',
+  'account.notifyLeadsTitle': 'Notifiche email per contatti',
+  'account.notifyLeadsHint': 'Ricevi un email quando un visitatore invia qualcosa sul tuo sito (moduli, messaggi, ecc.). Gli invii entro 15 minuti vengono uniti in una sola email.',
   'account.notifySaveFailed': 'Impossibile salvare l’impostazione di notifica',
 
   // ---------- projects ----------
@@ -533,6 +535,11 @@ export const it: Record<DictKey, string> = {
   'data.kind.kv': 'Chiave-valore',
   'data.kind.blob': 'Oggetti',
   'data.sqlHint': 'Viene eseguito sul database SQLite isolato dell’ambiente «{env}»; indipendente dall’altro ambiente e dagli altri progetti',
+  'data.visitsTitle': 'Statistiche visite',
+  'data.visitsTotal': '{total} negli ultimi 14 giorni',
+  'data.visitsEmpty': 'Ancora nessuna visita — dopo la pubblicazione del sito, le visite alla pagina pubblica compariranno qui per giorno',
+  'data.visitsHint': 'Conta le visite alla pagina pubblicata, raggruppate per giorno (UTC). I crawler e le anteprime delle bozze non vengono conteggiate',
+  'data.visitsFailed': 'Impossibile caricare i dati delle visite',
   'data.jsonInvalid': 'Il valore deve essere JSON valido (le stringhe vanno tra virgolette)',
   'data.confirmDeleteKey': 'Eliminare la chiave «{key}»?',
   'data.keyNameInvalid': 'Il nome della chiave può contenere solo lettere, cifre, punti, underscore e trattini (1–64 caratteri)',

@@ -117,6 +117,8 @@ export const zh = {
   'account.sessionHint': '修改密码后,该账号在其他设备上的登录会失效。',
   'account.notifyTitle': '任务结束邮件通知',
   'account.notifyHint': '后台生成通常要跑十几分钟。开启后,任务完成、失败或被停止时会发邮件提醒你(只对超过 5 分钟的任务发)。',
+  'account.notifyLeadsTitle': '留资邮件通知',
+  'account.notifyLeadsHint': '你的网站收到访客提交(表单、留言等)时发邮件提醒;15 分钟内的多条会合并成一封。',
   'account.notifySaveFailed': '通知设置保存失败',
 
   // ---------- 项目列表 ----------
@@ -537,6 +539,11 @@ export const zh = {
   'data.kind.kv': '键值',
   'data.kind.blob': '对象',
   'data.sqlHint': '在「{env}」环境的独立 SQLite 库上执行,与另一环境、其它项目互不影响',
+  'data.visitsTitle': '访问统计',
+  'data.visitsTotal': '近 14 天 {total} 次',
+  'data.visitsEmpty': '暂无访问数据 —— 网站发布后,公开页的访问会按天统计在这里',
+  'data.visitsHint': '统计线上发布页的访问,按 UTC 天聚合;搜索引擎等爬虫与草稿预览不计入',
+  'data.visitsFailed': '访问数据加载失败',
   'data.jsonInvalid': '值必须是合法 JSON(字符串需加引号)',
   'data.confirmDeleteKey': '删除键「{key}」?',
   'data.keyNameInvalid': '键名只能包含字母、数字、点、下划线、连字符(1~64 位)',

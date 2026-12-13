@@ -119,6 +119,8 @@ export const nl: Record<DictKey, string> = {
   'account.notifyTitle': 'E-mail me wanneer een taak klaar is',
   'account.notifyHint':
     'Genereren op de achtergrond duurt meestal meer dan tien minuten. Als dit aanstaat, krijg je een e-mail wanneer een taak is voltooid, mislukt of gestopt (alleen voor taken langer dan 5 minuten).',
+  'account.notifyLeadsTitle': 'Lead-e-mailmeldingen',
+  'account.notifyLeadsHint': 'Ontvang een e-mail wanneer bezoekers iets op je site indienen (formulieren, berichten enz.). Meerdere inzendingen binnen 15 minuten worden samengevoegd in één e-mail.',
   'account.notifySaveFailed': 'Meldingsinstelling kon niet worden opgeslagen',
 
   // ---------- projectenlijst ----------
@@ -577,6 +579,11 @@ export const nl: Record<DictKey, string> = {
   'data.kind.blob': 'Objecten',
   'data.sqlHint':
     'Draait op de afzonderlijke SQLite-database voor de omgeving “{env}”; onafhankelijk van de andere omgeving en van andere projecten',
+  'data.visitsTitle': 'Bezoekstatistiek',
+  'data.visitsTotal': '{total} in de laatste 14 dagen',
+  'data.visitsEmpty': 'Nog geen bezoeken — na publicatie verschijnen bezoeken aan de openbare pagina hier per dag',
+  'data.visitsHint': 'Telt bezoeken aan de gepubliceerde pagina, per dag (UTC) gegroepeerd. Crawlers en voorbeeldweergaven worden niet meegeteld',
+  'data.visitsFailed': 'Bezoekgegevens konden niet worden geladen',
   'data.jsonInvalid': 'De waarde moet geldige JSON zijn (zet tekst tussen aanhalingstekens)',
   'data.confirmDeleteKey': 'Sleutel “{key}” verwijderen?',
   'data.keyNameInvalid':

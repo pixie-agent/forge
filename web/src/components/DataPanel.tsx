@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import { formatFullTime } from '../lib/format'
 import { useT, type DictKey } from '../lib/i18n'
@@ -40,6 +40,7 @@ export default function DataPanel({ projectId }: { projectId: string }) {
 
   return (
     <div className="mx-auto max-w-3xl p-0 md:p-4">
+      <VisitsCard projectId={projectId} />
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex rounded-lg border border-gray-700 p-0.5 text-xs">
           {ENVS.map((e) => (
@@ -69,6 +70,79 @@ export default function DataPanel({ projectId }: { projectId: string }) {
       {kind === 'kv' && <KvView key={`kv-${env}`} projectId={projectId} env={env} onError={setError} />}
       {kind === 'blob' && <BlobView key={`blob-${env}`} projectId={projectId} env={env} onError={setError} />}
       {kind === 'sql' && <SqlView key={`sql-${env}`} projectId={projectId} env={env} />}
+    </div>
+  )
+}
+
+// ---------- 访问统计(docs/FORGE2.md §32) ----------
+
+interface VisitStats {
+  days: { day: string; n: number }[]
+  total: number
+}
+
+/** 发布页访问卡片:近 14 天的细柱 + 合计。只在数据页顶部出现一次;加载失败静默为空态文案。 */
+function VisitsCard({ projectId }: { projectId: string }) {
+  const t = useT()
+  const [stats, setStats] = useState<VisitStats | null>(null)
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    let alive = true
+    api<VisitStats>(`/api/projects/${projectId}/stats`)
+      .then((d) => {
+        if (alive) setStats(d)
+      })
+      .catch(() => {
+        if (alive) setFailed(true)
+      })
+    return () => {
+      alive = false
+    }
+  }, [projectId])
+
+  // 补齐成最近 14 天的连续序列(接口只回有数的天;缺的按 0 画,左右两侧固定今天的窗口)
+  const series = useMemo(() => {
+    const byDay = new Map((stats?.days ?? []).map((d) => [d.day, d.n]))
+    const out: { day: string; n: number }[] = []
+    for (let i = 13; i >= 0; i--) {
+      const day = new Date(Date.now() - i * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+      out.push({ day, n: byDay.get(day) ?? 0 })
+    }
+    return out
+  }, [stats])
+
+  const total = stats?.total ?? 0
+  const max = Math.max(1, ...series.map((s) => s.n))
+  const empty = !failed && stats !== null && total === 0
+
+  return (
+    <div className="mb-4 rounded-xl border border-gray-800 bg-gray-900/60 p-4">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-sm font-medium text-gray-200">{t('data.visitsTitle')}</h2>
+        {stats !== null && !failed && (
+          <span className="text-xs text-gray-500">{t('data.visitsTotal', { total: String(total) })}</span>
+        )}
+      </div>
+      {failed ? (
+        <p className="mt-3 text-xs text-gray-600">{t('data.visitsFailed')}</p>
+      ) : empty ? (
+        <p className="mt-3 text-xs text-gray-600">{t('data.visitsEmpty')}</p>
+      ) : (
+        stats !== null && (
+          <div className="mt-3 flex h-16 items-end gap-1" role="img" aria-label={t('data.visitsTitle')}>
+            {series.map((s) => (
+              <div
+                key={s.day}
+                title={`${s.day} · ${s.n}`}
+                className="flex-1 rounded-t bg-indigo-500/80"
+                style={{ height: `${Math.max(2, Math.round((s.n / max) * 64))}px` }}
+              />
+            ))}
+          </div>
+        )
+      )}
+      <p className="mt-2 text-xs leading-relaxed text-gray-600">{t('data.visitsHint')}</p>
     </div>
   )
 }

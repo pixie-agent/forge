@@ -2,6 +2,7 @@ import type { Env } from '../types'
 import { newToken } from './auth'
 import { grant, interpolate, srv, type Lang } from './i18n'
 import { planGrant } from './messages/grant'
+import { leadNotifyMsg } from './messages/leadNotify'
 import { findPlan } from './plans'
 import { notifyHtml, notifySubject, notifyText, type NotifyStatus } from './messages/notify'
 
@@ -90,6 +91,25 @@ export async function sendCreditGrantEmail(env: Env, to: string, amount: number,
   const subject = `${grant.zh.subject} · ${grant.en.subject}`
   const text = `${interpolate(grant.zh.text, vars)}\n\n---\n\n${interpolate(grant.en.text, vars)}`
   const html = `${interpolate(grant.zh.html, vars)}${interpolate(grant.en.html, vars)}`
+  return sendEmail(env, to, subject, text, html)
+}
+
+/**
+ * 「新留资」通知邮件。收件人语言不可得(users 表没有语言列),固定**中英双语** —— 理由同加积分邮件。
+ * 邮件只是通知,失败由调用方(leadNotify.ts)记录并保留待发计数,绝不影响访客的写入本身。
+ */
+export async function sendLeadNotifyEmail(
+  env: Env,
+  to: string,
+  name: string,
+  count: number,
+  collections: string
+): Promise<string> {
+  const base = env.PUBLIC_BASE_URL ? env.PUBLIC_BASE_URL.replace(/\/+$/, '') : ''
+  const vars = { name, count, collections, link: base ? new URL('/', base).toString() : '' }
+  const subject = `${leadNotifyMsg.zh.subject} · ${leadNotifyMsg.en.subject}`
+  const text = `${interpolate(leadNotifyMsg.zh.text, vars)}\n\n---\n\n${interpolate(leadNotifyMsg.en.text, vars)}`
+  const html = `${interpolate(leadNotifyMsg.zh.html, vars)}${interpolate(leadNotifyMsg.en.html, vars)}`
   return sendEmail(env, to, subject, text, html)
 }
 

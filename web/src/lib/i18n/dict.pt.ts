@@ -119,6 +119,8 @@ export const pt: Record<DictKey, string> = {
   'account.notifyTitle': 'Avisar por e-mail quando uma tarefa terminar',
   'account.notifyHint':
     'A geração em segundo plano costuma levar mais de dez minutos. Quando ativado, você recebe um e-mail quando uma tarefa é concluída, falha ou é interrompida (apenas para tarefas com mais de 5 minutos).',
+  'account.notifyLeadsTitle': 'Avisos de contatos por e-mail',
+  'account.notifyLeadsHint': 'Receba um e-mail quando visitantes enviarem algo no seu site (formulários, mensagens etc.). Envios em até 15 minutos são combinados em um único e-mail.',
   'account.notifySaveFailed': 'Não foi possível salvar a configuração de notificação',
 
   // ---------- projects ----------
@@ -570,6 +572,11 @@ export const pt: Record<DictKey, string> = {
   'data.kind.blob': 'Objetos',
   'data.sqlHint':
     'Executa no banco SQLite isolado do ambiente “{env}”; independente do outro ambiente e dos outros projetos',
+  'data.visitsTitle': 'Estatísticas de visitas',
+  'data.visitsTotal': '{total} nos últimos 14 dias',
+  'data.visitsEmpty': 'Ainda sem visitas — depois de publicar o site, as visitas à página pública aparecem aqui por dia',
+  'data.visitsHint': 'Conta visitas à página publicada, agrupadas por dia (UTC). Rastreadores e prévias de rascunho não são contados',
+  'data.visitsFailed': 'Falha ao carregar dados de visitas',
   'data.jsonInvalid': 'O valor precisa ser um JSON válido (coloque os textos entre aspas)',
   'data.confirmDeleteKey': 'Excluir a chave “{key}”?',
   'data.keyNameInvalid':

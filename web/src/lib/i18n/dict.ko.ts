@@ -118,6 +118,8 @@ export const ko: Record<DictKey, string> = {
   'account.notifyTitle': '작업 완료 이메일 알림',
   'account.notifyHint':
     '백그라운드 생성은 보통 10분 이상 걸립니다. 켜면 작업이 완료·실패·중지되었을 때 이메일로 알려드립니다(5분을 넘는 작업만).',
+  'account.notifyLeadsTitle': '리드 이메일 알림',
+  'account.notifyLeadsHint': '방문자가 사이트에 무언가를 제출하면(양식, 메시지 등) 이메일로 알려드립니다. 15분 이내의 여러 제출은 한 통으로 합쳐집니다.',
   'account.notifySaveFailed': '알림 설정을 저장하지 못했습니다',
 
   // ---------- 프로젝트 목록 ----------
@@ -538,6 +540,11 @@ export const ko: Record<DictKey, string> = {
   'data.kind.kv': '키-값',
   'data.kind.blob': '객체',
   'data.sqlHint': '「{env}」 환경의 따로 떨어진 SQLite 데이터베이스에서 실행되며, 다른 환경이나 다른 프로젝트와는 영향을 주지 않습니다',
+  'data.visitsTitle': '방문 통계',
+  'data.visitsTotal': '최근 14일 {total}회',
+  'data.visitsEmpty': '아직 방문 데이터가 없습니다. 사이트 게시 후 공개 페이지 방문이 날짜별로 표시됩니다',
+  'data.visitsHint': '게시된 페이지의 방문을 UTC 기준 하루 단위로 집계합니다. 검색 엔진 크롤러와 초안 미리보기는 포함되지 않습니다',
+  'data.visitsFailed': '방문 데이터를 불러오지 못했습니다',
   'data.jsonInvalid': '값은 올바른 JSON이어야 합니다(문자열은 따옴표로 감싸야 해요)',
   'data.confirmDeleteKey': '키 「{key}」을(를) 삭제할까요?',
   'data.keyNameInvalid': '키 이름에는 문자, 숫자, 점, 밑줄, 하이픈만 쓸 수 있습니다(1~64자)',

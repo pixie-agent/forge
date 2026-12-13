@@ -13,6 +13,9 @@ CREATE TABLE IF NOT EXISTS users (
   -- 任务结束邮件通知开关(见 db/schema.migrate-job-notify.sql):1 = 发,0 = 不发。
   -- 只对「跑得久」的任务发,阈值见 src/lib/email.ts 的 JOB_DONE_MIN_SECONDS。
   notify_job_done INTEGER NOT NULL DEFAULT 1,
+  -- 留资邮件通知开关(见 db/schema.migrate-lead-notify.sql):生成的网站收到新留资(db.add 写入
+  -- 线上数据)时给项目主人发邮件;1 = 发,0 = 不发。15 分钟冷却窗口内合批,见 src/lib/leadNotify.ts。
+  notify_leads INTEGER NOT NULL DEFAULT 1,
   -- 最近活跃时间(UTC);登录后只看不生成也能算进 DAU/流失,见 db/schema.migrate-analytics.sql
   last_active_at TEXT,
   -- 注册来源(见 db/schema.migrate-acquisition.sql):首次触达的 utm_* 与 document.referrer。
@@ -350,3 +353,13 @@ CREATE TABLE IF NOT EXISTS project_domains (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_project_domains_hostname ON project_domains(hostname);
 CREATE INDEX IF NOT EXISTS idx_project_domains_project ON project_domains(project_id);
+
+-- 用户站点访问计数(docs/FORGE2.md §32,见 db/schema.migrate-site-visits.sql):每个项目 × 每个
+-- UTC 天一行。发布页(live、生产环境)入口 HTML 渲染 +1(粗略过滤爬虫 UA);草稿预览与静态资源不计。
+-- 已存在的库跑 db/schema.migrate-site-visits.sql;这里给全新库建同样的表。
+CREATE TABLE IF NOT EXISTS project_visits (
+  project_id TEXT NOT NULL,
+  day        TEXT NOT NULL,
+  n          INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (project_id, day)
+);

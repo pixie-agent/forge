@@ -14,6 +14,8 @@
 
 import type { Env } from '../types'
 import { callProjectDb, destroyProjectDb } from './projectDb'
+import { queueLeadNotify } from './leadNotify'
+import type { WaitUntil } from './jobNotify'
 
 export const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
@@ -97,7 +99,7 @@ async function readJsonObject(request: Request): Promise<{ ok: true; value: Reco
  * HTTP 契约与旧版完全一致(集合 + JSON 文档行),但存储已从共享 D1 的 site_data
  * 迁到「每项目 × 每环境」的独立 SQLite(见 projectDb.ts),每个集合对应一张表。
  */
-async function handleDb(env: Env, projectId: string, dataEnv: DataEnv, rest: string, request: Request): Promise<Response> {
+async function handleDb(env: Env, projectId: string, dataEnv: DataEnv, rest: string, request: Request, ctx?: WaitUntil): Promise<Response> {
   const [collection, id] = rest.split('/')
   if (!COLLECTION_RE.test(collection ?? '')) return cors({ error: '集合名不合法' }, 400)
 
@@ -128,6 +130,8 @@ async function handleDb(env: Env, projectId: string, dataEnv: DataEnv, rest: str
       rateLimit: DB_RATE_LIMIT_WRITES,
       maxRows: DB_MAX_ROWS,
     })
+    // 线上环境写入成功 → 项目主人可能想知道(留资邮件,docs/FORGE2.md §32);冷却窗口内自动合批
+    if (dataEnv === 'live' && res.status >= 200 && res.status < 300) queueLeadNotify(env, ctx, projectId, collection)
     return cors(res.body, res.status)
   }
 
@@ -282,12 +286,19 @@ async function handleBlob(env: Env, projectId: string, dataEnv: DataEnv, rest: s
  * 分发:subpath 形如 `db/guestbook`、`kv/visits`、`blob/uploads/a.png`。
  * projectId 由调用方解析(slug 或预览 token),不信任客户端。
  */
-export async function handleAppApi(env: Env, projectId: string, dataEnv: DataEnv, subpath: string, request: Request): Promise<Response> {
+export async function handleAppApi(
+  env: Env,
+  projectId: string,
+  dataEnv: DataEnv,
+  subpath: string,
+  request: Request,
+  ctx?: WaitUntil
+): Promise<Response> {
   const [kind, ...restParts] = subpath.split('/')
   const rest = restParts.join('/')
   switch (kind) {
     case 'db':
-      return handleDb(env, projectId, dataEnv, rest, request)
+      return handleDb(env, projectId, dataEnv, rest, request, ctx)
     case 'kv':
       return handleKv(env, projectId, dataEnv, rest, request)
     case 'blob':

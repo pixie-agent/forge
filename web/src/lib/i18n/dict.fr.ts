@@ -123,6 +123,8 @@ export const fr: Record<DictKey, string> = {
   'account.notifyTitle': 'M’avertir par e-mail quand une tâche se termine',
   'account.notifyHint':
     'La génération en arrière-plan prend généralement plus de dix minutes. Une fois activé, vous recevez un e-mail quand une tâche se termine, échoue ou est arrêtée (uniquement pour les tâches de plus de 5 minutes).',
+  'account.notifyLeadsTitle': 'Notifications de prospects par e-mail',
+  'account.notifyLeadsHint': 'Recevez un e-mail quand un visiteur envoie quelque chose sur votre site (formulaire, message, etc.). Les envois faits en moins de 15 minutes sont regroupés en un seul e-mail.',
   'account.notifySaveFailed': 'Impossible d’enregistrer le paramètre de notification',
 
   // ---------- projets ----------
@@ -602,6 +604,11 @@ export const fr: Record<DictKey, string> = {
   'data.kind.blob': 'Objets',
   'data.sqlHint':
     'S’exécute sur la base SQLite isolée de l’environnement « {env} » ; indépendante de l’autre environnement et des autres projets',
+  'data.visitsTitle': 'Statistiques de visites',
+  'data.visitsTotal': '{total} sur les 14 derniers jours',
+  'data.visitsEmpty': 'Pas encore de visites — après la publication de votre site, les visites de la page publique apparaîtront ici par jour',
+  'data.visitsHint': 'Compte les visites de la page publiée, regroupées par jour (UTC). Les robots et les aperçus de brouillons ne sont pas comptés',
+  'data.visitsFailed': 'Échec du chargement des données de visites',
   'data.jsonInvalid': 'La valeur doit être du JSON valide (entourez les chaînes de guillemets)',
   'data.confirmDeleteKey': 'Supprimer la clé « {key} » ?',
   'data.keyNameInvalid':

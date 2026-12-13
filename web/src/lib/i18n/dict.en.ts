@@ -116,6 +116,8 @@ export const en: Record<DictKey, string> = {
   'account.notifyTitle': 'Email me when a task finishes',
   'account.notifyHint':
     'Generation in the background usually takes ten-odd minutes. When on, you get an email when a task completes, fails or is stopped (only for tasks longer than 5 minutes).',
+  'account.notifyLeadsTitle': 'Lead email notifications',
+  'account.notifyLeadsHint': 'Get an email when visitors submit something on your site (forms, messages, etc.). Multiple submissions within 15 minutes are combined into one email.',
   'account.notifySaveFailed': 'Could not save notification setting',
 
   // ---------- projects ----------
@@ -533,6 +535,11 @@ export const en: Record<DictKey, string> = {
   'data.kind.kv': 'Key-value',
   'data.kind.blob': 'Objects',
   'data.sqlHint': 'Runs on the isolated SQLite database for the “{env}” environment; independent from the other environment and other projects',
+  'data.visitsTitle': 'Visits',
+  'data.visitsTotal': '{total} in the last 14 days',
+  'data.visitsEmpty': 'No visits yet — once your site is published, visits to the public page show up here by day',
+  'data.visitsHint': 'Counts visits to the published page, grouped by UTC day. Crawlers and draft previews are not counted',
+  'data.visitsFailed': 'Failed to load visit data',
   'data.jsonInvalid': 'Value must be valid JSON (wrap strings in quotes)',
   'data.confirmDeleteKey': 'Delete key “{key}”?',
   'data.keyNameInvalid': 'A key name may only contain letters, digits, dots, underscores and hyphens (1–64 chars)',

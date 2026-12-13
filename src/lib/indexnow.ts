@@ -81,6 +81,59 @@ export async function submitToIndexNow(env: Env, host: string, urls: string[], n
 }
 
 /**
+ * 用户站点的 IndexNow 提交(<slug>.app.1forgen.site、自定义域名;docs/FORGE2.md §32)。
+ * 与平台主域的 `submitToIndexNow` 分开:触发点不同(publish 与站点自己的 sitemap.xml),
+ * 限频也按 host 各自计数 —— 一个站发布不应该把别的站的提交窗口顶掉。
+ *
+ * 密钥文件同样要在该站点自己的域名下可访问:serve() 对 live 站点响应 GET /<key>.txt。
+ * staging(vars.ENVIRONMENT=staging)一律不提交,避免把测试地址交给搜索引擎。
+ */
+const lastSiteSubmitAt = new Map<string, number>()
+
+export async function submitSiteToIndexNow(
+  env: Env,
+  host: string,
+  url: string,
+  now: number = Date.now()
+): Promise<boolean> {
+  const key = env.INDEXNOW_KEY
+  if (!key || !url) return false
+  // 只在生产环境提交
+  if (env.ENVIRONMENT) return false
+  const site = normalizeHost(host)
+  if (!site) return false
+  const last = lastSiteSubmitAt.get(site) ?? Number.NaN
+  if (now - last < SUBMIT_INTERVAL_MS) return false
+  lastSiteSubmitAt.set(site, now)
+
+  const body = JSON.stringify({
+    host: site,
+    key,
+    keyLocation: `https://${site}/${key}.txt`,
+    urlList: [url],
+  })
+  let status = 0
+  try {
+    const res = await fetch(INDEXNOW_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      body,
+      signal: AbortSignal.timeout(10_000),
+    })
+    status = res.status
+  } catch (err) {
+    console.warn('[indexnow] site submit failed', site, err instanceof Error ? err.message : String(err))
+    return false
+  }
+  if (status === 200 || status === 202) {
+    console.log('[indexnow] site submitted', site, status)
+    return true
+  }
+  console.warn('[indexnow] site submit rejected', site, status)
+  return false
+}
+
+/**
  * GET /<key>.txt:密钥文件。key 就是环境变量 INDEXNOW_KEY 的值,所以每个环境各有一个这样的地址。
  * 路径在模块加载时拿不到环境变量,所以这里注册一个单段路径的通配处理:命中当前环境的密钥文件就返回
  * key 本身,其余路径调用 next() 原样交给后面的路由(robots.txt、场景页、SPA 兜底、/s/、/p/ 都不受影响)。

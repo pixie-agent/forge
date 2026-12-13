@@ -125,6 +125,8 @@ npm run db:migrate:dispatched:staging # jobs.dispatched_at (HITL-aware total-age
 npm run db:migrate:job-notify:staging  # users.notify_job_done (job-done email switch, see docs/FORGE2.md §27); production uses :remote
 npm run db:migrate:acquisition:staging # users.signup_* (first-touch UTM / referrer, see docs/FORGE2.md §28); production uses :remote. Run BEFORE deploying the Worker: both registration paths INSERT the new columns
 npm run db:migrate:site-badge:staging  # projects.last_published_at ("Built with Forge" link on the sites of free accounts, see docs/FORGE2.md §31); production uses :remote. Run BEFORE deploying the Worker: publishing writes the new column
+npm run db:migrate:site-visits:staging # project_visits (per-site visit stats, see docs/FORGE2.md §32); production uses :remote. Safe to run after the deploy: the counter degrades to "no data" until it exists
+npm run db:migrate:lead-notify:staging # users.notify_leads (lead email opt-out, see docs/FORGE2.md §32); production uses :remote. Safe to run after the deploy: reads fall back to "opted in" until it exists
 node agent/orchestration/push.mjs --env staging --agents-only   # seed agents / skills / prompts / MCP into an environment's R2 (also --skills-only / --prompts-only / --pipeline-only / --mcp-only; --env local|staging|prod)
 node agent/orchestration/sync.mjs --from staging --to prod --dry-run   # copy the whole orchestration tuned in one env's admin to another (pipeline/agents/MCP/prompts/skills); run with --yes to write
 ```

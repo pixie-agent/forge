@@ -8,6 +8,8 @@ export interface User {
   plan?: 'plan_plus' | 'plan_pro' | null
   /** 任务结束邮件通知开关;缺失(旧后端)时按开启显示 */
   notify_job_done?: boolean
+  /** 留资邮件通知开关(生成的网站收到新留资时发邮件);缺失(旧后端/迁移未跑)时按开启显示 */
+  notify_leads?: boolean
 }
 
 export interface Project {

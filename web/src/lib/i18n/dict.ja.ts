@@ -116,6 +116,8 @@ export const ja: Record<DictKey, string> = {
   'account.notifyTitle': 'タスク完了をメールで通知',
   'account.notifyHint':
     'バックグラウンド生成には通常 10 分以上かかります。オンにすると、タスクが完了・失敗・停止されたときにメールでお知らせします(5 分を超えるタスクのみ)。',
+  'account.notifyLeadsTitle': 'リード獲得メール通知',
+  'account.notifyLeadsHint': 'サイトに訪問者の入力(フォームやメッセージなど)が届いたときにメールで通知します。15分以内の複数件は1通にまとめられます。',
   'account.notifySaveFailed': '通知設定を保存できませんでした',
 
   // ---------- プロジェクト一覧 ----------
@@ -536,6 +538,11 @@ export const ja: Record<DictKey, string> = {
   'data.kind.kv': 'キーと値',
   'data.kind.blob': 'オブジェクト',
   'data.sqlHint': '「{env}」環境専用の独立した SQLite データベースで実行され、もう一方の環境や他のプロジェクトには影響しません',
+  'data.visitsTitle': 'アクセス統計',
+  'data.visitsTotal': '直近14日間で {total} 件',
+  'data.visitsEmpty': 'アクセスデータはまだありません。サイト公開後、公開ページへのアクセスが日別にここに表示されます',
+  'data.visitsHint': '公開ページのアクセスをUTC日ごとに集計。検索エンジンなどのクローラーと下書きプレビューは含まれません',
+  'data.visitsFailed': 'アクセスデータの読み込みに失敗しました',
   'data.jsonInvalid': '値は有効な JSON である必要があります(文字列は引用符で囲んでください)',
   'data.confirmDeleteKey': 'キー「{key}」を削除しますか?',
   'data.keyNameInvalid': 'キー名には英数字・ドット・アンダースコア・ハイフンのみ使用できます(1~64 文字)',
